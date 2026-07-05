@@ -1,6 +1,7 @@
 // lib/data/database/database_helper.dart
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
+import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:uuid/uuid.dart';
 
@@ -23,12 +24,15 @@ class DatabaseHelper {
   }
 
   Future<Database> _initDb() async {
-    if (!kIsWeb && (defaultTargetPlatform == TargetPlatform.windows ||
-        defaultTargetPlatform == TargetPlatform.linux ||
-        defaultTargetPlatform == TargetPlatform.macOS)) {
+    // Desktop platforms need the FFI implementation
+    if (!kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.linux ||
+            defaultTargetPlatform == TargetPlatform.macOS)) {
       sqfliteFfiInit();
       databaseFactory = databaseFactoryFfi;
     }
+    // Android and iOS use the native sqflite — no extra setup needed.
 
     final dbPath = await getDatabasesPath();
     final path = join(dbPath, AppConstants.dbName);
