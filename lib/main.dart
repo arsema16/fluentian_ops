@@ -11,9 +11,16 @@ Future<void> main() async {
   runApp(const FluentianApp());
 }
 
-/// Root app — always starts with the splash route which handles init.
 class FluentianApp extends StatelessWidget {
   const FluentianApp({super.key});
+
+  // Runs exactly once — Future is cached at class level.
+  static final Future<void> _initFuture = _init();
+
+  static Future<void> _init() async {
+    await DatabaseHelper().database;
+    await SessionService.tryRestoreSession();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -21,43 +28,29 @@ class FluentianApp extends StatelessWidget {
       title: 'Fluentian Ops',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      home: const SplashScreen(),
+      home: FutureBuilder<void>(
+        future: _initFuture,
+        builder: (context, snapshot) {
+          // Still loading — show splash
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const _SplashPage();
+          }
+          // Error during init
+          if (snapshot.hasError) {
+            return _ErrorPage(error: snapshot.error.toString());
+          }
+          // Done — hand off to go_router
+          return const _RouterEntry();
+        },
+      ),
     );
   }
 }
 
-class SplashScreen extends StatefulWidget {
-  const SplashScreen({super.key});
+// ── Splash ────────────────────────────────────────────────────────────────────
 
-  @override
-  State<SplashScreen> createState() => _SplashScreenState();
-}
-
-class _SplashScreenState extends State<SplashScreen> {
-  String _status = 'Starting…';
-
-  @override
-  void initState() {
-    super.initState();
-    _init();
-  }
-
-  Future<void> _init() async {
-    // Step 1: initialise SQLite (creates schema + seeds on first launch)
-    if (mounted) setState(() => _status = 'Loading database…');
-    await DatabaseHelper().database;
-
-    // Step 2: restore saved login session
-    if (mounted) setState(() => _status = 'Restoring session…');
-    await SessionService.tryRestoreSession();
-
-    if (!mounted) return;
-
-    // Step 3: navigate to the go_router shell
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const _RouterShell()),
-    );
-  }
+class _SplashPage extends StatelessWidget {
+  const _SplashPage();
 
   @override
   Widget build(BuildContext context) {
@@ -67,7 +60,7 @@ class _SplashScreenState extends State<SplashScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // ── Logo box ──────────────────────────────────────────
+            // Logo
             Container(
               width: 96,
               height: 96,
@@ -88,8 +81,6 @@ class _SplashScreenState extends State<SplashScreen> {
               ),
             ),
             const SizedBox(height: 28),
-
-            // ── App name ──────────────────────────────────────────
             const Text(
               'Fluentian Ops',
               style: TextStyle(
@@ -105,20 +96,13 @@ class _SplashScreenState extends State<SplashScreen> {
               style: TextStyle(color: Colors.white70, fontSize: 14),
             ),
             const SizedBox(height: 52),
-
-            // ── Spinner ───────────────────────────────────────────
             const SizedBox(
-              width: 30,
-              height: 30,
+              width: 28,
+              height: 28,
               child: CircularProgressIndicator(
                 color: Colors.white,
                 strokeWidth: 2.5,
               ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              _status,
-              style: const TextStyle(color: Colors.white60, fontSize: 12),
             ),
           ],
         ),
@@ -127,9 +111,53 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 }
 
-/// Thin wrapper that hands control to go_router after init is done.
-class _RouterShell extends StatelessWidget {
-  const _RouterShell();
+// ── Error page ────────────────────────────────────────────────────────────────
+
+class _ErrorPage extends StatelessWidget {
+  final String error;
+  const _ErrorPage({required this.error});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.primary,
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.error_outline, color: Colors.white, size: 48),
+              const SizedBox(height: 16),
+              const Text('Startup failed',
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold)),
+              const SizedBox(height: 12),
+              Text(error,
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                  textAlign: TextAlign.center),
+              const SizedBox(height: 24),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.white),
+                onPressed: () => main(),
+                child: const Text('Retry',
+                    style: TextStyle(color: AppColors.primary)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Router entry ──────────────────────────────────────────────────────────────
+// Separate MaterialApp.router so go_router owns its own navigator.
+
+class _RouterEntry extends StatelessWidget {
+  const _RouterEntry();
 
   @override
   Widget build(BuildContext context) {
