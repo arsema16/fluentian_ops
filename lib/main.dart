@@ -6,34 +6,36 @@ import 'core/services/session_service.dart';
 import 'core/theme/app_theme.dart';
 import 'data/database/database_helper.dart';
 
-void main() {
-  // Don't await here — let the splash screen handle the async init.
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const _BootstrapApp());
+  runApp(const FluentianApp());
 }
 
-/// Shows a branded splash while the DB initialises and session restores.
-class _BootstrapApp extends StatelessWidget {
-  const _BootstrapApp();
+/// Root app — always starts with the splash route which handles init.
+class FluentianApp extends StatelessWidget {
+  const FluentianApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      title: 'Fluentian Ops',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      home: const _SplashScreen(),
+      home: const SplashScreen(),
     );
   }
 }
 
-class _SplashScreen extends StatefulWidget {
-  const _SplashScreen();
+class SplashScreen extends StatefulWidget {
+  const SplashScreen({super.key});
 
   @override
-  State<_SplashScreen> createState() => _SplashScreenState();
+  State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<_SplashScreen> {
+class _SplashScreenState extends State<SplashScreen> {
+  String _status = 'Starting…';
+
   @override
   void initState() {
     super.initState();
@@ -41,15 +43,20 @@ class _SplashScreenState extends State<_SplashScreen> {
   }
 
   Future<void> _init() async {
-    // Initialise DB (schema + seed on first launch).
+    // Step 1: initialise SQLite (creates schema + seeds on first launch)
+    if (mounted) setState(() => _status = 'Loading database…');
     await DatabaseHelper().database;
-    // Restore saved login session.
+
+    // Step 2: restore saved login session
+    if (mounted) setState(() => _status = 'Restoring session…');
     await SessionService.tryRestoreSession();
 
     if (!mounted) return;
 
-    // Replace the bootstrap app with the real router-based app.
-    runApp(const FluentianApp());
+    // Step 3: navigate to the go_router shell
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => const _RouterShell()),
+    );
   }
 
   @override
@@ -60,20 +67,29 @@ class _SplashScreenState extends State<_SplashScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            // ── Logo box ──────────────────────────────────────────
             Container(
-              width: 88,
-              height: 88,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: const Icon(
-                Icons.business_center,
+              width: 96,
+              height: 96,
+              decoration: const BoxDecoration(
                 color: Colors.white,
-                size: 50,
+                borderRadius: BorderRadius.all(Radius.circular(24)),
+              ),
+              child: const Center(
+                child: Text(
+                  'F',
+                  style: TextStyle(
+                    fontSize: 52,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.primary,
+                    height: 1,
+                  ),
+                ),
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 28),
+
+            // ── App name ──────────────────────────────────────────
             const Text(
               'Fluentian Ops',
               style: TextStyle(
@@ -83,22 +99,26 @@ class _SplashScreenState extends State<_SplashScreen> {
                 letterSpacing: 0.5,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             const Text(
               'Internal Operations Platform',
-              style: TextStyle(
-                color: Colors.white70,
-                fontSize: 14,
-              ),
+              style: TextStyle(color: Colors.white70, fontSize: 14),
             ),
-            const SizedBox(height: 48),
+            const SizedBox(height: 52),
+
+            // ── Spinner ───────────────────────────────────────────
             const SizedBox(
-              width: 28,
-              height: 28,
+              width: 30,
+              height: 30,
               child: CircularProgressIndicator(
                 color: Colors.white,
                 strokeWidth: 2.5,
               ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              _status,
+              style: const TextStyle(color: Colors.white60, fontSize: 12),
             ),
           ],
         ),
@@ -107,9 +127,9 @@ class _SplashScreenState extends State<_SplashScreen> {
   }
 }
 
-/// The real app — only mounted after DB init and session restore complete.
-class FluentianApp extends StatelessWidget {
-  const FluentianApp({super.key});
+/// Thin wrapper that hands control to go_router after init is done.
+class _RouterShell extends StatelessWidget {
+  const _RouterShell();
 
   @override
   Widget build(BuildContext context) {
