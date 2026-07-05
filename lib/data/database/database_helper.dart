@@ -200,12 +200,18 @@ class DatabaseHelper {
     const uuid = Uuid();
     final now = DateTime.now().toIso8601String();
 
+    // Pre-computed bcrypt hashes (cost 10) — avoids blocking the UI on first launch.
+    // Passwords: Admin@1234 / Manager@1234 / Staff@1234
+    const adminHash   = r'$2a$10$VbWM1cRCZiOfwR00QmWpvusky.T1rF3DEWJDeFPkVFGNZ.ePx8H8C';
+    const managerHash = r'$2a$10$dcyyt10yQsiAktMBRpQFuelRYimX1zwdcp4CcW2puo08wIuC3qWJm';
+    const staffHash   = r'$2a$10$q2ofYHXzJIwAP98GFepYvOsQeoQjAiYCjqThONnDgDiKPzHS/k5z6';
+
     final users = [
       {
         'id': uuid.v4(),
         'name': 'System Admin',
         'email': AppConstants.adminEmail,
-        'password_hash': BCrypt.hashpw(AppConstants.adminPassword, BCrypt.gensalt()),
+        'password_hash': adminHash,
         'role': 'admin',
         'department': 'Management',
         'phone': '+1234567890',
@@ -216,7 +222,7 @@ class DatabaseHelper {
         'id': uuid.v4(),
         'name': 'Office Manager',
         'email': AppConstants.managerEmail,
-        'password_hash': BCrypt.hashpw(AppConstants.managerPassword, BCrypt.gensalt()),
+        'password_hash': managerHash,
         'role': 'manager',
         'department': 'Operations',
         'phone': '+1234567891',
@@ -227,7 +233,7 @@ class DatabaseHelper {
         'id': uuid.v4(),
         'name': 'Alex Intern',
         'email': AppConstants.staffEmail,
-        'password_hash': BCrypt.hashpw(AppConstants.staffPassword, BCrypt.gensalt()),
+        'password_hash': staffHash,
         'role': 'staff',
         'department': 'Development',
         'phone': '+1234567892',
