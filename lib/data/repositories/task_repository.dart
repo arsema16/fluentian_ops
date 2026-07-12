@@ -4,7 +4,7 @@ import '../database/database_helper.dart';
 import '../models/task_model.dart';
 
 class TaskRepository {
-  final DatabaseHelper _db = DatabaseHelper();
+  final _dbHelper = DatabaseHelper.instance;
   final _uuid = const Uuid();
 
   Future<List<TaskModel>> getAll({
@@ -12,7 +12,7 @@ class TaskRepository {
     TaskStatus? status,
     String? search,
   }) async {
-    final db = await _db.database;
+    final db = await _dbHelper.database;
     final conditions = <String>[];
     final args = <dynamic>[];
 
@@ -31,7 +31,7 @@ class TaskRepository {
 
     final where = conditions.isNotEmpty ? conditions.join(' AND ') : null;
     final rows = await db.query('tasks',
-        where: where, whereArgs: args.isNotEmpty ? args : null, orderBy: 'created_at DESC');
+      where: where, whereArgs: args.isNotEmpty ? args : null, orderBy: 'created_at DESC');
     final tasks = rows.map(TaskModel.fromMap).toList();
 
     // Load comments
@@ -46,17 +46,17 @@ class TaskRepository {
   }
 
   Future<TaskModel?> getById(String id) async {
-    final db = await _db.database;
+    final db = await _dbHelper.database;
     final rows = await db.query('tasks', where: 'id = ?', whereArgs: [id]);
     if (rows.isEmpty) return null;
     final task = TaskModel.fromMap(rows.first);
     final commentRows = await db.query('task_comments',
-        where: 'task_id = ?', whereArgs: [id], orderBy: 'created_at ASC');
+      where: 'task_id = ?', whereArgs: [id], orderBy: 'created_at ASC');
     return task.copyWith(comments: commentRows.map(TaskComment.fromMap).toList());
   }
 
   Future<TaskModel> insert(TaskModel model) async {
-    final db = await _db.database;
+    final db = await _dbHelper.database;
     final item = TaskModel(
       id: _uuid.v4(),
       title: model.title,
@@ -75,13 +75,13 @@ class TaskRepository {
   }
 
   Future<void> update(TaskModel model) async {
-    final db = await _db.database;
+    final db = await _dbHelper.database;
     final updated = model.copyWith(updatedAt: DateTime.now());
     await db.update('tasks', updated.toMap(), where: 'id = ?', whereArgs: [model.id]);
   }
 
   Future<void> delete(String id) async {
-    final db = await _db.database;
+    final db = await _dbHelper.database;
     await db.delete('task_comments', where: 'task_id = ?', whereArgs: [id]);
     await db.delete('tasks', where: 'id = ?', whereArgs: [id]);
   }
@@ -92,7 +92,7 @@ class TaskRepository {
     required String authorName,
     required String content,
   }) async {
-    final db = await _db.database;
+    final db = await _dbHelper.database;
     final comment = TaskComment(
       id: _uuid.v4(),
       taskId: taskId,
@@ -106,7 +106,7 @@ class TaskRepository {
   }
 
   Future<int> countByStatus(TaskStatus status) async {
-    final db = await _db.database;
+    final db = await _dbHelper.database;
     final rows = await db.query('tasks', where: 'status = ?', whereArgs: [status.dbValue]);
     return rows.length;
   }

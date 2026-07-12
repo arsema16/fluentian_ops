@@ -7,6 +7,7 @@ import '../../../core/services/session_service.dart';
 import '../../../data/models/user_model.dart';
 import '../../../widgets/app_text_field.dart';
 import '../../../widgets/info_row.dart';
+import '../main_shell.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -24,6 +25,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _newPassCtrl = TextEditingController();
   final _confirmPassCtrl = TextEditingController();
   final _formKey = GlobalKey<FormState>();
+  bool _obscureCurrentPassword = true;
+  bool _obscureNewPassword = true;
+  bool _obscureConfirmPassword = true;
 
   @override
   void dispose() {
@@ -51,9 +55,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     final user = SessionService.currentUser!;
     // Verify current password
-    final verified = await _auth.login(user.email, _currentPassCtrl.text);
+    final verified = await _auth.verifyPassword(user.id, _currentPassCtrl.text);
     if (!mounted) return;
-    if (verified == null) {
+    if (!verified) {
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -82,7 +86,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final user = SessionService.currentUser;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('My Profile')),
+      appBar: AppBar(
+        leading: const MenuIconButton(),
+        title: const Text('My Profile'),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -170,60 +177,72 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ],
                   ),
                   if (_changingPassword) ...[
-                    const Divider(),
-                    Form(
-                      key: _formKey,
-                      child: Column(
-                        children: [
-                          AppTextField(
-                            label: 'Current Password',
-                            controller: _currentPassCtrl,
-                            obscureText: true,
-                            validator: (v) =>
-                                v == null || v.isEmpty ? 'Required' : null,
-                          ),
-                          const SizedBox(height: 12),
-                          AppTextField(
-                            label: 'New Password',
-                            controller: _newPassCtrl,
-                            obscureText: true,
-                            validator: (v) {
-                              if (v == null || v.isEmpty) return 'Required';
-                              if (v.length < 6) return 'Minimum 6 characters';
-                              return null;
-                            },
-                          ),
-                          const SizedBox(height: 12),
-                          AppTextField(
-                            label: 'Confirm New Password',
-                            controller: _confirmPassCtrl,
-                            obscureText: true,
-                            validator: (v) {
-                              if (v != _newPassCtrl.text) {
-                                return 'Passwords do not match';
-                              }
-                              return null;
-                            },
-                          ),
-                          const SizedBox(height: 16),
-                          SizedBox(
-                            width: double.infinity,
-                            height: 44,
-                            child: ElevatedButton(
-                              onPressed: _saving ? null : _changePassword,
-                              child: _saving
-                                  ? const SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child: CircularProgressIndicator(
-                                          strokeWidth: 2, color: Colors.white))
-                                  : const Text('Update Password'),
-                            ),
-                          ),
-                        ],
-                      ),
+            const Divider(),
+            Form(
+              key: _formKey,
+              child: Column(
+                children: [
+                  AppTextField(
+                    label: 'Current Password',
+                    controller: _currentPassCtrl,
+                    obscureText: _obscureCurrentPassword,
+                    suffixIcon: IconButton(
+                      icon: Icon(_obscureCurrentPassword ? Icons.visibility_off : Icons.visibility),
+                      onPressed: () => setState(() => _obscureCurrentPassword = !_obscureCurrentPassword),
                     ),
-                  ],
+                    validator: (v) =>
+                        v == null || v.isEmpty ? 'Required' : null,
+                  ),
+                  const SizedBox(height: 12),
+                  AppTextField(
+                    label: 'New Password',
+                    controller: _newPassCtrl,
+                    obscureText: _obscureNewPassword,
+                    suffixIcon: IconButton(
+                      icon: Icon(_obscureNewPassword ? Icons.visibility_off : Icons.visibility),
+                      onPressed: () => setState(() => _obscureNewPassword = !_obscureNewPassword),
+                    ),
+                    validator: (v) {
+                      if (v == null || v.isEmpty) return 'Required';
+                      if (!AuthService.isPasswordStrong(v)) {
+                        return 'Password must be at least 8 characters with uppercase, lowercase, and numbers';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  AppTextField(
+                    label: 'Confirm New Password',
+                    controller: _confirmPassCtrl,
+                    obscureText: _obscureConfirmPassword,
+                    suffixIcon: IconButton(
+                      icon: Icon(_obscureConfirmPassword ? Icons.visibility_off : Icons.visibility),
+                      onPressed: () => setState(() => _obscureConfirmPassword = !_obscureConfirmPassword),
+                    ),
+                    validator: (v) {
+                      if (v != _newPassCtrl.text) {
+                        return 'Passwords do not match';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 44,
+                    child: ElevatedButton(
+                      onPressed: _saving ? null : _changePassword,
+                      child: _saving
+                          ? const SizedBox(
+                              width: 20, height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          : const Text('Update Password'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
                 ],
               ),
             ),

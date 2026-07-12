@@ -4,11 +4,12 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/services/session_service.dart';
-import '../../../data/database/database_helper.dart';
+import '../../../data/store/app_store.dart';
 import '../../../data/models/staff_model.dart';
 import '../../../data/repositories/staff_repository.dart';
 import '../../../widgets/empty_state.dart';
 import '../../../widgets/confirm_dialog.dart';
+import '../main_shell.dart';
 
 class StaffScreen extends StatefulWidget {
   const StaffScreen({super.key});
@@ -61,7 +62,7 @@ class _StaffScreenState extends State<StaffScreen>
         message: 'Remove "${item.fullName}" from records?');
     if (!confirm) return;
     await _repo.delete(item.id);
-    await DatabaseHelper().logActivity(
+    await AppStore.instance.logActivity(
       actionType: 'Deleted',
       module: item.staffType == StaffType.intern ? 'Intern' : 'Staff',
       recordTitle: item.fullName,
@@ -74,18 +75,10 @@ class _StaffScreenState extends State<StaffScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        leading: Builder(
-          builder: (ctx) => IconButton(
-            icon: const Icon(Icons.menu),
-            onPressed: () => Scaffold.of(ctx).openDrawer(),
-          ),
-        ),
+        leading: const MenuIconButton(),
         title: const Text('Staff & Interns'),
         bottom: TabBar(
           controller: _tabs,
-          indicatorColor: Colors.white,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
           tabs: const [
             Tab(text: 'All'),
             Tab(text: 'Staff'),
@@ -172,90 +165,92 @@ class _StaffTile extends StatelessWidget {
     final isIntern = item.staffType == StaffType.intern;
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor:
-              (isIntern ? AppColors.info : AppColors.primary).withValues(alpha: 0.1),
-          child: Text(
-            item.fullName.isNotEmpty ? item.fullName[0].toUpperCase() : '?',
-            style: TextStyle(
-              color: isIntern ? AppColors.info : AppColors.primary,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-        title: Text(item.fullName,
-            style: const TextStyle(fontWeight: FontWeight.w600)),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
           children: [
-            Text('${item.role} · ${item.department}',
-                style: const TextStyle(fontSize: 12)),
-            if (isIntern && item.endDate != null)
-              Text('Ends: ${DateFormat('MMM d, yyyy').format(item.endDate!)}',
-                  style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
-          ],
-        ),
-        trailing: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: isIntern
-                    ? AppColors.info.withValues(alpha: 0.1)
-                    : AppColors.primary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
+            CircleAvatar(
+              backgroundColor:
+                  (isIntern ? AppColors.info : AppColors.primary).withValues(alpha: 0.1),
               child: Text(
-                isIntern ? 'Intern' : 'Staff',
+                item.fullName.isNotEmpty ? item.fullName[0].toUpperCase() : '?',
                 style: TextStyle(
-                  fontSize: 11,
                   color: isIntern ? AppColors.info : AppColors.primary,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
             ),
-            const SizedBox(height: 4),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: item.isActive
-                    ? AppColors.accent.withValues(alpha: 0.1)
-                    : AppColors.statusCancelled.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(10),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(item.fullName,
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 4),
+                  Text('${item.role} · ${item.department}',
+                      style: const TextStyle(fontSize: 12)),
+                  if (isIntern && item.endDate != null)
+                    Text('Ends: ${DateFormat('MMM d, yyyy').format(item.endDate!)}',
+                        style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                ],
               ),
-              child: Text(
-                item.isActive ? 'Active' : 'Inactive',
-                style: TextStyle(
-                  fontSize: 10,
-                  color: item.isActive ? AppColors.accent : AppColors.statusCancelled,
+            ),
+            const SizedBox(width: 8),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: isIntern
+                        ? AppColors.info.withValues(alpha: 0.1)
+                        : AppColors.primary.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    isIntern ? 'Intern' : 'Staff',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: isIntern ? AppColors.info : AppColors.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
-              ),
+                const SizedBox(height: 4),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: item.isActive
+                        ? AppColors.accent.withValues(alpha: 0.1)
+                        : AppColors.statusCancelled.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    item.isActive ? 'Active' : 'Inactive',
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: item.isActive ? AppColors.accent : AppColors.statusCancelled,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-        onLongPress: () => _showActions(context),
-      ),
-    );
-  }
-
-  void _showActions(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      builder: (_) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: const Text('Edit Record'),
-              onTap: () { Navigator.pop(context); onEdit(); },
-            ),
-            ListTile(
-              leading: const Icon(Icons.delete_outline, color: AppColors.danger),
-              title: const Text('Remove Record', style: TextStyle(color: AppColors.danger)),
-              onTap: () { Navigator.pop(context); onDelete(); },
+            const SizedBox(width: 8),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.edit_outlined, size: 20),
+                  onPressed: onEdit,
+                  tooltip: 'Edit',
+                ),
+                IconButton(
+                  icon: const Icon(Icons.delete_outline, size: 20, color: AppColors.danger),
+                  onPressed: onDelete,
+                  tooltip: 'Delete',
+                ),
+              ],
             ),
           ],
         ),

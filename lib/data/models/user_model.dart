@@ -31,6 +31,7 @@ class UserModel {
   final String name;
   final String email;
   final String passwordHash;
+  final String passwordSalt; // New: unique salt per user
   final UserRole role;
   final String? department;
   final String? phone;
@@ -42,6 +43,7 @@ class UserModel {
     required this.name,
     required this.email,
     required this.passwordHash,
+    required this.passwordSalt, // New
     required this.role,
     this.department,
     this.phone,
@@ -54,6 +56,7 @@ class UserModel {
         'name': name,
         'email': email,
         'password_hash': passwordHash,
+        'password_salt': passwordSalt, // New
         'role': role.name,
         'department': department,
         'phone': phone,
@@ -66,6 +69,7 @@ class UserModel {
         name: map['name'] as String,
         email: map['email'] as String,
         passwordHash: map['password_hash'] as String,
+        passwordSalt: map['password_salt'] as String? ?? '', // Handle backwards compatibility
         role: UserRoleExt.fromString(map['role'] as String),
         department: map['department'] as String?,
         phone: map['phone'] as String?,
@@ -77,6 +81,7 @@ class UserModel {
     String? name,
     String? email,
     String? passwordHash,
+    String? passwordSalt,
     UserRole? role,
     String? department,
     String? phone,
@@ -87,6 +92,7 @@ class UserModel {
         name: name ?? this.name,
         email: email ?? this.email,
         passwordHash: passwordHash ?? this.passwordHash,
+        passwordSalt: passwordSalt ?? this.passwordSalt,
         role: role ?? this.role,
         department: department ?? this.department,
         phone: phone ?? this.phone,

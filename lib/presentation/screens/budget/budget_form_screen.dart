@@ -1,9 +1,11 @@
 // lib/presentation/screens/budget/budget_form_screen.dart
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:file_picker/file_picker.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/services/session_service.dart';
-import '../../../data/database/database_helper.dart';
+import '../../../data/store/app_store.dart';
 import '../../../data/models/budget_model.dart';
 import '../../../data/repositories/budget_repository.dart';
 import '../../../widgets/app_text_field.dart';
@@ -29,6 +31,7 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
   String? _paymentMethod;
   DateTime _date = DateTime.now();
   final _noteCtrl = TextEditingController();
+  String? _receiptPath;
 
   BudgetModel? _existing;
 
@@ -49,20 +52,31 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
 
   Future<void> _loadExisting() async {
     setState(() => _loading = true);
-    final db = DatabaseHelper();
-    final database = await db.database;
-    final rows = await database.query('budget',
-        where: 'id = ?', whereArgs: [widget.budgetId]);
-    if (rows.isNotEmpty) {
-      _existing = BudgetModel.fromMap(rows.first);
+    final budgets = await _repo.getAll();
+    _existing = budgets.firstWhere((b) => b.id == widget.budgetId);
+    if (_existing != null) {
       _type = _existing!.type;
       _amountCtrl.text = _existing!.amount.toString();
       _category = _existing!.category;
       _paymentMethod = _existing!.paymentMethod;
       _date = _existing!.date;
       _noteCtrl.text = _existing!.note ?? '';
+      _receiptPath = _existing!.receiptPath;
     }
     setState(() => _loading = false);
+  }
+
+  Future<void> _pickFile() async {
+    FilePickerResult? result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf'],
+    );
+
+    if (result != null) {
+      setState(() {
+        _receiptPath = result.files.single.name;
+      });
+    }
   }
 
   List<String> get _categories => _type == BudgetType.income
@@ -91,6 +105,7 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
       paymentMethod: _paymentMethod!,
       date: _date,
       note: _noteCtrl.text.trim().isEmpty ? null : _noteCtrl.text.trim(),
+      receiptPath: _receiptPath,
       addedBy: SessionService.currentUser?.name ?? 'Unknown',
       createdAt: DateTime.now(),
     );
@@ -98,7 +113,7 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
     try {
       if (_isEdit && _existing != null) {
         await _repo.update(model.copyWith());
-        await DatabaseHelper().logActivity(
+        await AppStore.instance.logActivity(
           actionType: 'Updated',
           module: 'Budget',
           recordTitle: '${model.type.label}: ${model.amount}',
@@ -106,7 +121,7 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
         );
       } else {
         await _repo.insert(model);
-        await DatabaseHelper().logActivity(
+        await AppStore.instance.logActivity(
           actionType: 'Created',
           module: 'Budget',
           recordTitle: '${model.type.label}: ${model.amount}',
@@ -128,7 +143,13 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_isEdit ? 'Edit Record' : 'Add Budget Record')),
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => context.pop(),
+        ),
+        title: Text(_isEdit ? 'Edit Record' : 'Add Budget Record'),
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
@@ -232,6 +253,44 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
                               hint: 'Optional note…',
                               controller: _noteCtrl,
                               maxLines: 3,
+                            ),
+                            const SizedBox(height: 14),
+                            // Receipt attachment
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                const Text('Receipt / Attachment',
+                                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                                const SizedBox(height: 8),
+                                if (_receiptPath != null)
+                                  Container(
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primary.withValues(alpha: 0.1),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        const Icon(Icons.attach_file, color: AppColors.primary),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(_receiptPath!,
+                                              style: const TextStyle(fontSize: 13)),
+                                        ),
+                                        IconButton(
+                                          icon: const Icon(Icons.close, color: AppColors.danger),
+                                          onPressed: () => setState(() => _receiptPath = null),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                const SizedBox(height: 8),
+                                OutlinedButton.icon(
+                                  icon: const Icon(Icons.upload_file),
+                                  label: const Text('Upload Receipt'),
+                                  onPressed: _pickFile,
+                                ),
+                              ],
                             ),
                           ],
                         ),

@@ -1,5 +1,6 @@
 // lib/presentation/screens/settings/user_management_screen.dart
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/services/auth_service.dart';
 import '../../../core/services/session_service.dart';
@@ -53,7 +54,13 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('User Management')),
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => context.pop(),
+        ),
+        title: const Text('User Management'),
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _showAddUser,
         icon: const Icon(Icons.person_add_outlined),
@@ -118,14 +125,19 @@ class _AddUserSheetState extends State<_AddUserSheet> {
   final _auth = AuthService();
   final _nameCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
+  final _deptCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
   UserRole _role = UserRole.staff;
   bool _saving = false;
+  bool _obscurePassword = true;
 
   @override
   void dispose() {
     _nameCtrl.dispose();
     _emailCtrl.dispose();
+    _phoneCtrl.dispose();
+    _deptCtrl.dispose();
     _passCtrl.dispose();
     super.dispose();
   }
@@ -139,6 +151,8 @@ class _AddUserSheetState extends State<_AddUserSheet> {
         email: _emailCtrl.text.trim(),
         password: _passCtrl.text,
         role: _role,
+        department: _deptCtrl.text.trim().isEmpty ? null : _deptCtrl.text.trim(),
+        phone: _phoneCtrl.text.trim().isEmpty ? null : _phoneCtrl.text.trim(),
       );
       widget.onSaved();
     } catch (e) {
@@ -186,12 +200,30 @@ class _AddUserSheetState extends State<_AddUserSheet> {
             ),
             const SizedBox(height: 12),
             AppTextField(
+              label: 'Phone',
+              hint: 'e.g. +1 234 567 8900 (include country code)',
+              controller: _phoneCtrl,
+              keyboardType: TextInputType.phone,
+            ),
+            const SizedBox(height: 12),
+            AppTextField(
+              label: 'Department',
+              controller: _deptCtrl,
+            ),
+            const SizedBox(height: 12),
+            AppTextField(
               label: 'Password *',
               controller: _passCtrl,
-              obscureText: true,
+              obscureText: _obscurePassword,
+              suffixIcon: IconButton(
+                icon: Icon(_obscurePassword ? Icons.visibility_off : Icons.visibility),
+                onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+              ),
               validator: (v) {
                 if (v == null || v.isEmpty) return 'Required';
-                if (v.length < 6) return 'Minimum 6 characters';
+                if (!AuthService.isPasswordStrong(v)) {
+                  return 'Password must be at least 8 characters with uppercase, lowercase, and numbers';
+                }
                 return null;
               },
             ),

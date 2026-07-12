@@ -4,12 +4,13 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/services/session_service.dart';
-import '../../../data/database/database_helper.dart';
+import '../../../data/store/app_store.dart';
 import '../../../data/models/letter_model.dart';
 import '../../../data/repositories/letter_repository.dart';
 import '../../../widgets/empty_state.dart';
 import '../../../widgets/confirm_dialog.dart';
 import '../../../widgets/status_badge.dart';
+import '../main_shell.dart';
 
 class LettersScreen extends StatefulWidget {
   const LettersScreen({super.key});
@@ -58,7 +59,7 @@ class _LettersScreenState extends State<LettersScreen>
         title: 'Delete Letter', message: 'Delete letter "${item.subject}"?');
     if (!confirm) return;
     await _repo.deleteInbound(item.id);
-    await DatabaseHelper().logActivity(
+    await AppStore.instance.logActivity(
       actionType: 'Deleted',
       module: 'Inbound Letter',
       recordTitle: '${item.referenceNumber} - ${item.subject}',
@@ -72,7 +73,7 @@ class _LettersScreenState extends State<LettersScreen>
         title: 'Delete Letter', message: 'Delete letter "${item.subject}"?');
     if (!confirm) return;
     await _repo.deleteOutbound(item.id);
-    await DatabaseHelper().logActivity(
+    await AppStore.instance.logActivity(
       actionType: 'Deleted',
       module: 'Outbound Letter',
       recordTitle: '${item.referenceNumber} - ${item.subject}',
@@ -85,18 +86,10 @@ class _LettersScreenState extends State<LettersScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        leading: Builder(
-          builder: (ctx) => IconButton(
-            icon: const Icon(Icons.menu),
-            onPressed: () => Scaffold.of(ctx).openDrawer(),
-          ),
-        ),
+        leading: const MenuIconButton(),
         title: const Text('Letter Registry'),
         bottom: TabBar(
           controller: _tabs,
-          indicatorColor: Colors.white,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
           tabs: [
             Tab(text: 'Inbound (${_inbound.length})'),
             Tab(text: 'Outbound (${_outbound.length})'),
@@ -218,50 +211,49 @@ class _InboundTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
-      child: ListTile(
-        leading: Container(
-          width: 44, height: 44,
-          decoration: BoxDecoration(
-            color: AppColors.info.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: const Icon(Icons.move_to_inbox_outlined, color: AppColors.info),
-        ),
-        title: Text(item.subject, style: const TextStyle(fontWeight: FontWeight.w600)),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
           children: [
-            Text('${item.referenceNumber} · From: ${item.sender}',
-                style: const TextStyle(fontSize: 12)),
-            Text(DateFormat('MMM d, yyyy').format(item.receivedDate),
-                style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
-          ],
-        ),
-        trailing: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [StatusBadge.fromInboundStatus(item.status)],
-        ),
-        onLongPress: () => _showActions(context),
-      ),
-    );
-  }
-
-  void _showActions(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      builder: (_) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: const Text('Edit'),
-              onTap: () { Navigator.pop(context); onEdit(); },
+            Container(
+              width: 44, height: 44,
+              decoration: BoxDecoration(
+                color: AppColors.info.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(Icons.move_to_inbox_outlined, color: AppColors.info),
             ),
-            ListTile(
-              leading: const Icon(Icons.delete_outline, color: AppColors.danger),
-              title: const Text('Delete', style: TextStyle(color: AppColors.danger)),
-              onTap: () { Navigator.pop(context); onDelete(); },
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(item.subject, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 4),
+                  Text('${item.referenceNumber} · From: ${item.sender}',
+                      style: const TextStyle(fontSize: 12)),
+                  Text(DateFormat('MMM d, yyyy').format(item.receivedDate),
+                      style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            StatusBadge.fromInboundStatus(item.status),
+            const SizedBox(width: 8),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.edit_outlined, size: 20),
+                  onPressed: onEdit,
+                  tooltip: 'Edit',
+                ),
+                IconButton(
+                  icon: const Icon(Icons.delete_outline, size: 20, color: AppColors.danger),
+                  onPressed: onDelete,
+                  tooltip: 'Delete',
+                ),
+              ],
             ),
           ],
         ),
@@ -281,50 +273,49 @@ class _OutboundTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
-      child: ListTile(
-        leading: Container(
-          width: 44, height: 44,
-          decoration: BoxDecoration(
-            color: AppColors.primaryLight.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: const Icon(Icons.outbox_outlined, color: AppColors.primaryLight),
-        ),
-        title: Text(item.subject, style: const TextStyle(fontWeight: FontWeight.w600)),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
           children: [
-            Text('${item.referenceNumber} · To: ${item.recipient}',
-                style: const TextStyle(fontSize: 12)),
-            Text(DateFormat('MMM d, yyyy').format(item.sentDate),
-                style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
-          ],
-        ),
-        trailing: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [StatusBadge.fromOutboundStatus(item.status)],
-        ),
-        onLongPress: () => _showActions(context),
-      ),
-    );
-  }
-
-  void _showActions(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      builder: (_) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: const Text('Edit'),
-              onTap: () { Navigator.pop(context); onEdit(); },
+            Container(
+              width: 44, height: 44,
+              decoration: BoxDecoration(
+                color: AppColors.primaryLight.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(Icons.outbox_outlined, color: AppColors.primaryLight),
             ),
-            ListTile(
-              leading: const Icon(Icons.delete_outline, color: AppColors.danger),
-              title: const Text('Delete', style: TextStyle(color: AppColors.danger)),
-              onTap: () { Navigator.pop(context); onDelete(); },
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(item.subject, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 4),
+                  Text('${item.referenceNumber} · To: ${item.recipient}',
+                      style: const TextStyle(fontSize: 12)),
+                  Text(DateFormat('MMM d, yyyy').format(item.sentDate),
+                      style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            StatusBadge.fromOutboundStatus(item.status),
+            const SizedBox(width: 8),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.edit_outlined, size: 20),
+                  onPressed: onEdit,
+                  tooltip: 'Edit',
+                ),
+                IconButton(
+                  icon: const Icon(Icons.delete_outline, size: 20, color: AppColors.danger),
+                  onPressed: onDelete,
+                  tooltip: 'Delete',
+                ),
+              ],
             ),
           ],
         ),

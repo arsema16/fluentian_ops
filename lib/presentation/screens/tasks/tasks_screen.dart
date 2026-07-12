@@ -4,12 +4,13 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/services/session_service.dart';
-import '../../../data/database/database_helper.dart';
+import '../../../data/store/app_store.dart';
 import '../../../data/models/task_model.dart';
 import '../../../data/repositories/task_repository.dart';
 import '../../../widgets/empty_state.dart';
 import '../../../widgets/confirm_dialog.dart';
 import '../../../widgets/status_badge.dart';
+import '../main_shell.dart';
 
 class TasksScreen extends StatefulWidget {
   const TasksScreen({super.key});
@@ -58,7 +59,7 @@ class _TasksScreenState extends State<TasksScreen> {
         message: 'Delete "${task.title}"? This cannot be undone.');
     if (!confirm) return;
     await _repo.delete(task.id);
-    await DatabaseHelper().logActivity(
+    await AppStore.instance.logActivity(
       actionType: 'Deleted',
       module: 'Task',
       recordTitle: task.title,
@@ -71,12 +72,7 @@ class _TasksScreenState extends State<TasksScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        leading: Builder(
-          builder: (ctx) => IconButton(
-            icon: const Icon(Icons.menu),
-            onPressed: () => Scaffold.of(ctx).openDrawer(),
-          ),
-        ),
+        leading: const MenuIconButton(),
         title: const Text('Tasks'),
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -272,7 +268,6 @@ class _TaskTile extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 4),
       child: InkWell(
         onTap: onTap,
-        onLongPress: (onEdit != null || onDelete != null) ? () => _showActions(context) : null,
         borderRadius: BorderRadius.circular(12),
         child: Padding(
           padding: const EdgeInsets.all(14),
@@ -307,6 +302,26 @@ class _TaskTile extends StatelessWidget {
                     ),
                   ),
                   StatusBadge.fromTaskStatus(task.status),
+                  if (onEdit != null || onDelete != null) ...[
+                    const SizedBox(width: 8),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (onEdit != null)
+                          IconButton(
+                            icon: const Icon(Icons.edit_outlined, size: 20),
+                            onPressed: onEdit,
+                            tooltip: 'Edit',
+                          ),
+                        if (onDelete != null)
+                          IconButton(
+                            icon: const Icon(Icons.delete_outline, size: 20, color: AppColors.danger),
+                            onPressed: onDelete,
+                            tooltip: 'Delete',
+                          ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
               const SizedBox(height: 10),
@@ -337,31 +352,6 @@ class _TaskTile extends StatelessWidget {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  void _showActions(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      builder: (_) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (onEdit != null)
-              ListTile(
-                leading: const Icon(Icons.edit_outlined),
-                title: const Text('Edit Task'),
-                onTap: () { Navigator.pop(context); onEdit!(); },
-              ),
-            if (onDelete != null)
-              ListTile(
-                leading: const Icon(Icons.delete_outline, color: AppColors.danger),
-                title: const Text('Delete Task', style: TextStyle(color: AppColors.danger)),
-                onTap: () { Navigator.pop(context); onDelete!(); },
-              ),
-          ],
         ),
       ),
     );

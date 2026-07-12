@@ -22,3 +22,14 @@ subprojects {
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
+subprojects {
+    // Intercepts the android extension instantly as it registers
+    extensions.findByName("android")?.let { androidObject ->
+        try {
+            val method = androidObject.javaClass.getMethod("setCompileSdk", Int::class.javaPrimitiveType)
+            method.invoke(androidObject, 36)
+        } catch (_: Exception) {
+            // Safe fallback if a subproject isn't an Android module
+        }
+    }
+}

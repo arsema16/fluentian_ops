@@ -4,7 +4,7 @@ import '../database/database_helper.dart';
 import '../models/letter_model.dart';
 
 class LetterRepository {
-  final DatabaseHelper _db = DatabaseHelper();
+  final _dbHelper = DatabaseHelper.instance;
   final _uuid = const Uuid();
 
   // ── Inbound ──────────────────────────────────────────────────────────────
@@ -15,7 +15,7 @@ class LetterRepository {
     DateTime? to,
     String? search,
   }) async {
-    final db = await _db.database;
+    final db = await _dbHelper.database;
     final conditions = <String>[];
     final args = <dynamic>[];
 
@@ -38,12 +38,12 @@ class LetterRepository {
 
     final where = conditions.isNotEmpty ? conditions.join(' AND ') : null;
     final rows = await db.query('inbound_letters',
-        where: where, whereArgs: args.isNotEmpty ? args : null, orderBy: 'received_date DESC');
+      where: where, whereArgs: args.isNotEmpty ? args : null, orderBy: 'received_date DESC');
     return rows.map(InboundLetterModel.fromMap).toList();
   }
 
   Future<InboundLetterModel> insertInbound(InboundLetterModel model) async {
-    final db = await _db.database;
+    final db = await _dbHelper.database;
     final item = InboundLetterModel(
       id: _uuid.v4(),
       referenceNumber: model.referenceNumber,
@@ -62,17 +62,24 @@ class LetterRepository {
   }
 
   Future<void> updateInbound(InboundLetterModel model) async {
-    final db = await _db.database;
+    final db = await _dbHelper.database;
     await db.update('inbound_letters', model.toMap(), where: 'id = ?', whereArgs: [model.id]);
   }
 
+  Future<InboundLetterModel?> getInboundById(String id) async {
+    final db = await _dbHelper.database;
+    final rows = await db.query('inbound_letters', where: 'id = ?', whereArgs: [id]);
+    if (rows.isEmpty) return null;
+    return InboundLetterModel.fromMap(rows.first);
+  }
+
   Future<void> deleteInbound(String id) async {
-    final db = await _db.database;
+    final db = await _dbHelper.database;
     await db.delete('inbound_letters', where: 'id = ?', whereArgs: [id]);
   }
 
   Future<int> countInbound() async {
-    final db = await _db.database;
+    final db = await _dbHelper.database;
     final rows = await db.query('inbound_letters');
     return rows.length;
   }
@@ -85,7 +92,7 @@ class LetterRepository {
     DateTime? to,
     String? search,
   }) async {
-    final db = await _db.database;
+    final db = await _dbHelper.database;
     final conditions = <String>[];
     final args = <dynamic>[];
 
@@ -108,12 +115,12 @@ class LetterRepository {
 
     final where = conditions.isNotEmpty ? conditions.join(' AND ') : null;
     final rows = await db.query('outbound_letters',
-        where: where, whereArgs: args.isNotEmpty ? args : null, orderBy: 'sent_date DESC');
+      where: where, whereArgs: args.isNotEmpty ? args : null, orderBy: 'sent_date DESC');
     return rows.map(OutboundLetterModel.fromMap).toList();
   }
 
   Future<OutboundLetterModel> insertOutbound(OutboundLetterModel model) async {
-    final db = await _db.database;
+    final db = await _dbHelper.database;
     final item = OutboundLetterModel(
       id: _uuid.v4(),
       referenceNumber: model.referenceNumber,
@@ -132,17 +139,24 @@ class LetterRepository {
   }
 
   Future<void> updateOutbound(OutboundLetterModel model) async {
-    final db = await _db.database;
+    final db = await _dbHelper.database;
     await db.update('outbound_letters', model.toMap(), where: 'id = ?', whereArgs: [model.id]);
   }
 
+  Future<OutboundLetterModel?> getOutboundById(String id) async {
+    final db = await _dbHelper.database;
+    final rows = await db.query('outbound_letters', where: 'id = ?', whereArgs: [id]);
+    if (rows.isEmpty) return null;
+    return OutboundLetterModel.fromMap(rows.first);
+  }
+
   Future<void> deleteOutbound(String id) async {
-    final db = await _db.database;
+    final db = await _dbHelper.database;
     await db.delete('outbound_letters', where: 'id = ?', whereArgs: [id]);
   }
 
   Future<int> countOutbound() async {
-    final db = await _db.database;
+    final db = await _dbHelper.database;
     final rows = await db.query('outbound_letters');
     return rows.length;
   }

@@ -4,7 +4,7 @@ import '../database/database_helper.dart';
 import '../models/budget_model.dart';
 
 class BudgetRepository {
-  final DatabaseHelper _db = DatabaseHelper();
+  final _dbHelper = DatabaseHelper.instance;
   final _uuid = const Uuid();
 
   Future<List<BudgetModel>> getAll({
@@ -13,7 +13,7 @@ class BudgetRepository {
     DateTime? from,
     DateTime? to,
   }) async {
-    final db = await _db.database;
+    final db = await _dbHelper.database;
     final conditions = <String>[];
     final args = <dynamic>[];
 
@@ -36,12 +36,12 @@ class BudgetRepository {
 
     final where = conditions.isNotEmpty ? conditions.join(' AND ') : null;
     final rows = await db.query('budget',
-        where: where, whereArgs: args.isNotEmpty ? args : null, orderBy: 'date DESC');
+      where: where, whereArgs: args.isNotEmpty ? args : null, orderBy: 'date DESC');
     return rows.map(BudgetModel.fromMap).toList();
   }
 
   Future<BudgetModel> insert(BudgetModel model) async {
-    final db = await _db.database;
+    final db = await _dbHelper.database;
     final item = BudgetModel(
       id: _uuid.v4(),
       type: model.type,
@@ -59,17 +59,24 @@ class BudgetRepository {
   }
 
   Future<void> update(BudgetModel model) async {
-    final db = await _db.database;
+    final db = await _dbHelper.database;
     await db.update('budget', model.toMap(), where: 'id = ?', whereArgs: [model.id]);
   }
 
+  Future<BudgetModel?> getById(String id) async {
+    final db = await _dbHelper.database;
+    final rows = await db.query('budget', where: 'id = ?', whereArgs: [id]);
+    if (rows.isEmpty) return null;
+    return BudgetModel.fromMap(rows.first);
+  }
+
   Future<void> delete(String id) async {
-    final db = await _db.database;
+    final db = await _dbHelper.database;
     await db.delete('budget', where: 'id = ?', whereArgs: [id]);
   }
 
   Future<double> getTotalIncome({DateTime? month}) async {
-    final db = await _db.database;
+    final db = await _dbHelper.database;
     List<Map<String, dynamic>> rows;
     if (month != null) {
       final start = DateTime(month.year, month.month, 1);
@@ -88,7 +95,7 @@ class BudgetRepository {
   }
 
   Future<double> getTotalExpenses({DateTime? month}) async {
-    final db = await _db.database;
+    final db = await _dbHelper.database;
     List<Map<String, dynamic>> rows;
     if (month != null) {
       final start = DateTime(month.year, month.month, 1);

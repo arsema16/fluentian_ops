@@ -1,6 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/services/session_service.dart';
-import '../../data/database/database_helper.dart';
+import '../../data/store/app_store.dart';
 import '../../data/models/budget_model.dart';
 import '../../data/repositories/budget_repository.dart';
 
@@ -45,7 +45,7 @@ class BudgetBloc extends Bloc<BudgetEvent, BudgetState> {
   Future<void> _onAdd(BudgetAddRequested event, Emitter<BudgetState> emit) async {
     try {
       await _repo.insert(event.model);
-      await DatabaseHelper().logActivity(
+        await AppStore.instance.logActivity(
         actionType: 'Created',
         module: 'Budget',
         recordTitle: '${event.model.type.label}: ${event.model.amount}',
@@ -61,7 +61,7 @@ class BudgetBloc extends Bloc<BudgetEvent, BudgetState> {
   Future<void> _onUpdate(BudgetUpdateRequested event, Emitter<BudgetState> emit) async {
     try {
       await _repo.update(event.model);
-      await DatabaseHelper().logActivity(
+        await AppStore.instance.logActivity(
         actionType: 'Updated',
         module: 'Budget',
         recordTitle: '${event.model.type.label}: ${event.model.amount}',
@@ -77,7 +77,7 @@ class BudgetBloc extends Bloc<BudgetEvent, BudgetState> {
   Future<void> _onDelete(BudgetDeleteRequested event, Emitter<BudgetState> emit) async {
     try {
       await _repo.delete(event.id);
-      await DatabaseHelper().logActivity(
+        await AppStore.instance.logActivity(
         actionType: 'Deleted',
         module: 'Budget',
         recordTitle: event.label,

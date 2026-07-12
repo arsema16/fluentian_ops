@@ -4,14 +4,14 @@ import '../database/database_helper.dart';
 import '../models/reference_letter_model.dart';
 
 class ReferenceLetterRepository {
-  final DatabaseHelper _db = DatabaseHelper();
+  final _dbHelper = DatabaseHelper.instance;
   final _uuid = const Uuid();
 
   Future<List<ReferenceLetterModel>> getAll({
     String? status,
     String? search,
   }) async {
-    final db = await _db.database;
+    final db = await _dbHelper.database;
     final conditions = <String>[];
     final args = <dynamic>[];
 
@@ -26,12 +26,12 @@ class ReferenceLetterRepository {
 
     final where = conditions.isNotEmpty ? conditions.join(' AND ') : null;
     final rows = await db.query('reference_letters',
-        where: where, whereArgs: args.isNotEmpty ? args : null, orderBy: 'created_at DESC');
+      where: where, whereArgs: args.isNotEmpty ? args : null, orderBy: 'created_at DESC');
     return rows.map(ReferenceLetterModel.fromMap).toList();
   }
 
   Future<ReferenceLetterModel> insert(ReferenceLetterModel model) async {
-    final db = await _db.database;
+    final db = await _dbHelper.database;
     final item = ReferenceLetterModel(
       id: _uuid.v4(),
       referenceNumber: model.referenceNumber,
@@ -51,13 +51,20 @@ class ReferenceLetterRepository {
   }
 
   Future<void> update(ReferenceLetterModel model) async {
-    final db = await _db.database;
+    final db = await _dbHelper.database;
     await db.update('reference_letters', model.toMap(),
-        where: 'id = ?', whereArgs: [model.id]);
+      where: 'id = ?', whereArgs: [model.id]);
+  }
+
+  Future<ReferenceLetterModel?> getById(String id) async {
+    final db = await _dbHelper.database;
+    final rows = await db.query('reference_letters', where: 'id = ?', whereArgs: [id]);
+    if (rows.isEmpty) return null;
+    return ReferenceLetterModel.fromMap(rows.first);
   }
 
   Future<void> delete(String id) async {
-    final db = await _db.database;
+    final db = await _dbHelper.database;
     await db.delete('reference_letters', where: 'id = ?', whereArgs: [id]);
   }
 }

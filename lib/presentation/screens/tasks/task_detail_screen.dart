@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/services/session_service.dart';
-import '../../../data/database/database_helper.dart';
+import '../../../data/store/app_store.dart';
 import '../../../data/models/task_model.dart';
 import '../../../data/repositories/task_repository.dart';
 import '../../../widgets/info_row.dart';
@@ -47,7 +47,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     if (_task == null) return;
     final updated = _task!.copyWith(status: status, updatedAt: DateTime.now());
     await _repo.update(updated);
-    await DatabaseHelper().logActivity(
+    await AppStore.instance.logActivity(
       actionType: 'Updated',
       module: 'Task',
       recordTitle: '${_task!.title} → ${status.label}',
@@ -91,6 +91,10 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => context.pop(),
+        ),
         title: const Text('Task Detail'),
         actions: [
           if (canEdit)

@@ -1,57 +1,71 @@
-// lib/data/database/database_helper.dart
-import 'package:flutter/foundation.dart';
-import 'package:path/path.dart';
+
+import 'dart:io';
+import 'dart:convert';
+import 'package:crypto/crypto.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:uuid/uuid.dart';
-
+import 'package:path/path.dart';
+import 'package:path_provider/path_provider.dart';
+import '../models/user_model.dart';
+import '../models/budget_model.dart';
+import '../models/task_model.dart';
+import '../models/letter_model.dart';
+import '../models/reference_letter_model.dart';
+import '../models/staff_model.dart';
+import '../models/activity_model.dart';
 import '../../core/constants/app_constants.dart';
 
 class DatabaseHelper {
-  static DatabaseHelper? _instance;
-  static Database? _db;
+  static const _dbName = 'fluentian_ops.db';
+  static const _dbVersion = 2; // Bump version for migration
 
-  DatabaseHelper._();
+  // Singleton pattern
+  DatabaseHelper._privateConstructor();
+  static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
 
-  factory DatabaseHelper() {
-    _instance ??= DatabaseHelper._();
-    return _instance!;
-  }
+  static Database? _database;
 
   Future<Database> get database async {
-    _db ??= await _initDb();
-    return _db!;
+    if (_database != null) return _database!;
+    _database = await _initDatabase();
+    return _database!;
   }
 
-  Future<Database> _initDb() async {
-    // Desktop platforms need the FFI implementation
-    if (!kIsWeb &&
-        (defaultTargetPlatform == TargetPlatform.windows ||
-            defaultTargetPlatform == TargetPlatform.linux ||
-            defaultTargetPlatform == TargetPlatform.macOS)) {
+  Future<Database> _initDatabase() async {
+    // Initialize FFI for desktop
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
       sqfliteFfiInit();
       databaseFactory = databaseFactoryFfi;
     }
-    // Android and iOS use the native sqflite — no extra setup needed.
 
-    final dbPath = await getDatabasesPath();
-    final path = join(dbPath, AppConstants.dbName);
+    // Get database path
+    Directory documentsDirectory = await getApplicationDocumentsDirectory();
+    String path = join(documentsDirectory.path, _dbName);
 
-    return openDatabase(
+    return await openDatabase(
       path,
-      version: AppConstants.dbVersion,
+      version: _dbVersion,
       onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
     );
   }
 
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      // Add password_salt column for version 2
+      await db.execute('ALTER TABLE users ADD COLUMN password_salt TEXT DEFAULT ""');
+    }
+  }
+
   Future<void> _onCreate(Database db, int version) async {
-    // Users table
+    // Create users table (with password_salt)
     await db.execute('''
       CREATE TABLE users (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
         email TEXT NOT NULL UNIQUE,
         password_hash TEXT NOT NULL,
+        password_salt TEXT NOT NULL DEFAULT "",
         role TEXT NOT NULL,
         department TEXT,
         phone TEXT,
@@ -60,7 +74,7 @@ class DatabaseHelper {
       )
     ''');
 
-    // Budget table
+    // Create budget table
     await db.execute('''
       CREATE TABLE budget (
         id TEXT PRIMARY KEY,
@@ -76,7 +90,7 @@ class DatabaseHelper {
       )
     ''');
 
-    // Tasks table
+    // Create tasks table
     await db.execute('''
       CREATE TABLE tasks (
         id TEXT PRIMARY KEY,
@@ -90,11 +104,11 @@ class DatabaseHelper {
         due_date TEXT NOT NULL,
         status TEXT NOT NULL,
         created_at TEXT NOT NULL,
-        updated_at TEXT
+        updated_at TEXT NOT NULL
       )
     ''');
 
-    // Task comments table
+    // Create task comments table
     await db.execute('''
       CREATE TABLE task_comments (
         id TEXT PRIMARY KEY,
@@ -103,11 +117,11 @@ class DatabaseHelper {
         author_name TEXT NOT NULL,
         content TEXT NOT NULL,
         created_at TEXT NOT NULL,
-        FOREIGN KEY(task_id) REFERENCES tasks(id) ON DELETE CASCADE
+        FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE
       )
     ''');
 
-    // Inbound letters table
+    // Create inbound letters table
     await db.execute('''
       CREATE TABLE inbound_letters (
         id TEXT PRIMARY KEY,
@@ -124,7 +138,7 @@ class DatabaseHelper {
       )
     ''');
 
-    // Outbound letters table
+    // Create outbound letters table
     await db.execute('''
       CREATE TABLE outbound_letters (
         id TEXT PRIMARY KEY,
@@ -141,7 +155,7 @@ class DatabaseHelper {
       )
     ''');
 
-    // Reference letters table
+    // Create reference letters table
     await db.execute('''
       CREATE TABLE reference_letters (
         id TEXT PRIMARY KEY,
@@ -159,12 +173,12 @@ class DatabaseHelper {
       )
     ''');
 
-    // Staff/Intern table
+    // Create staff table
     await db.execute('''
       CREATE TABLE staff (
         id TEXT PRIMARY KEY,
         full_name TEXT NOT NULL,
-        email TEXT NOT NULL,
+        email TEXT NOT NULL UNIQUE,
         phone TEXT,
         role TEXT NOT NULL,
         department TEXT NOT NULL,
@@ -181,7 +195,7 @@ class DatabaseHelper {
       )
     ''');
 
-    // Activity log table
+    // Create activity log table
     await db.execute('''
       CREATE TABLE activity_log (
         id TEXT PRIMARY KEY,
@@ -193,307 +207,224 @@ class DatabaseHelper {
       )
     ''');
 
-    // Seed default accounts
-    await _seedUsers(db);
-    // Seed demo data
-    await _seedDemoData(db);
+    // Seed initial data
+    await _seedInitialData(db);
   }
 
-  Future<void> _seedUsers(Database db) async {
-    const uuid = Uuid();
-    final now = DateTime.now().toIso8601String();
+  Future<void> _seedInitialData(Database db) async {
+    // Helper to hash passwords for seeding
+    String hashPassword(String password, String salt) {
+      final bytes = utf8.encode(password + salt);
+      final digest = sha256.convert(bytes);
+      return digest.toString();
+    }
 
-    // Pre-computed bcrypt hashes (cost 10) — avoids blocking the UI on first launch.
-    // Passwords: Admin@1234 / Manager@1234 / Staff@1234
-    const adminHash   = r'$2a$10$VbWM1cRCZiOfwR00QmWpvusky.T1rF3DEWJDeFPkVFGNZ.ePx8H8C';
-    const managerHash = r'$2a$10$dcyyt10yQsiAktMBRpQFuelRYimX1zwdcp4CcW2puo08wIuC3qWJm';
-    const staffHash   = r'$2a$10$q2ofYHXzJIwAP98GFepYvOsQeoQjAiYCjqThONnDgDiKPzHS/k5z6';
+    // Seed users with unique salts and hashes
+    const String adminSalt = 'AdminSalt123!@#';
+    const String managerSalt = 'ManagerSalt123!@#';
+    const String staffSalt = 'StaffSalt123!@#';
+    const String staff2Salt = 'Staff2Salt123!@#';
+    const String intern2Salt = 'Intern2Salt123!@#';
+    const String intern3Salt = 'Intern3Salt123!@#';
 
     final users = [
-      {
-        'id': uuid.v4(),
-        'name': 'System Admin',
-        'email': AppConstants.adminEmail,
-        'password_hash': adminHash,
-        'role': 'admin',
-        'department': 'Management',
-        'phone': '+1234567890',
-        'is_active': 1,
-        'created_at': now,
-      },
-      {
-        'id': uuid.v4(),
-        'name': 'Office Manager',
-        'email': AppConstants.managerEmail,
-        'password_hash': managerHash,
-        'role': 'manager',
-        'department': 'Operations',
-        'phone': '+1234567891',
-        'is_active': 1,
-        'created_at': now,
-      },
-      {
-        'id': uuid.v4(),
-        'name': 'Alex Intern',
-        'email': AppConstants.staffEmail,
-        'password_hash': staffHash,
-        'role': 'staff',
-        'department': 'Development',
-        'phone': '+1234567892',
-        'is_active': 1,
-        'created_at': now,
-      },
+      UserModel(
+        id: 'admin-1',
+        name: 'System Admin',
+        email: AppConstants.adminEmail,
+        passwordHash: hashPassword(AppConstants.adminPassword, adminSalt),
+        passwordSalt: adminSalt,
+        role: UserRole.admin,
+        department: 'Management',
+        phone: '+1234567890',
+        isActive: true,
+        createdAt: DateTime.now(),
+      ),
+      UserModel(
+        id: 'manager-1',
+        name: 'Office Manager',
+        email: AppConstants.managerEmail,
+        passwordHash: hashPassword(AppConstants.managerPassword, managerSalt),
+        passwordSalt: managerSalt,
+        role: UserRole.manager,
+        department: 'Operations',
+        phone: '+1234567891',
+        isActive: true,
+        createdAt: DateTime.now(),
+      ),
+      UserModel(
+        id: 'staff-1',
+        name: 'Alex Intern',
+        email: AppConstants.staffEmail,
+        passwordHash: hashPassword(AppConstants.staffPassword, staffSalt),
+        passwordSalt: staffSalt,
+        role: UserRole.staff,
+        department: 'Development',
+        phone: '+1234567892',
+        isActive: true,
+        createdAt: DateTime.now(),
+      ),
+      UserModel(
+        id: 'staff-2',
+        name: 'Sarah Chen',
+        email: 'sarah@fluentian.com',
+        passwordHash: hashPassword('Sarah@1234', staff2Salt),
+        passwordSalt: staff2Salt,
+        role: UserRole.staff,
+        department: 'Design',
+        phone: '+1234567893',
+        isActive: true,
+        createdAt: DateTime.now(),
+      ),
+      UserModel(
+        id: 'intern-2',
+        name: 'Mike Johnson',
+        email: 'mike.intern@fluentian.com',
+        passwordHash: hashPassword('Mike@1234', intern2Salt),
+        passwordSalt: intern2Salt,
+        role: UserRole.staff,
+        department: 'Marketing',
+        phone: '+1234567894',
+        isActive: true,
+        createdAt: DateTime.now(),
+      ),
+      UserModel(
+        id: 'intern-3',
+        name: 'Lisa Wang',
+        email: 'lisa.intern@fluentian.com',
+        passwordHash: hashPassword('Lisa@1234', intern3Salt),
+        passwordSalt: intern3Salt,
+        role: UserRole.staff,
+        department: 'Development',
+        phone: '+1234567895',
+        isActive: true,
+        createdAt: DateTime.now(),
+      ),
     ];
 
-    for (final user in users) {
-      await db.insert('users', user);
+    for (var user in users) {
+      await db.insert('users', user.toMap());
     }
+
+    // Seed initial budget data
+    final budgetRecords = [
+      BudgetModel(
+        id: 'budget-1',
+        type: BudgetType.income,
+        amount: 15000.0,
+        category: 'Project Revenue',
+        paymentMethod: 'Bank Transfer',
+        date: DateTime.now().subtract(const Duration(days: 5)),
+        note: 'Q2 project payment received',
+        addedBy: 'System Admin',
+        createdAt: DateTime.now(),
+      ),
+      BudgetModel(
+        id: 'budget-2',
+        type: BudgetType.expense,
+        amount: 2500.0,
+        category: 'Office Supplies',
+        paymentMethod: 'Cash',
+        date: DateTime.now().subtract(const Duration(days: 3)),
+        note: 'Office equipment purchase',
+        addedBy: 'Office Manager',
+        createdAt: DateTime.now(),
+      ),
+    ];
+
+    for (var budget in budgetRecords) {
+      await db.insert('budget', budget.toMap());
+    }
+
+    // Seed staff records
+    final staffRecords = [
+      StaffModel(
+        id: 'staff-rec-1',
+        fullName: 'Alex Intern',
+        email: AppConstants.staffEmail,
+        phone: '+1234567892',
+        role: 'Junior Developer',
+        department: 'Development',
+        supervisor: 'Office Manager',
+        startDate: DateTime.now().subtract(const Duration(days: 60)),
+        staffType: StaffType.intern,
+        endDate: DateTime.now().add(const Duration(days: 30)),
+        assignedProject: 'Mobile App Development',
+        progressStatus: InternProgressStatus.inProgress,
+        createdAt: DateTime.now(),
+      ),
+      StaffModel(
+        id: 'staff-rec-2',
+        fullName: 'Sarah Chen',
+        email: 'sarah@fluentian.com',
+        phone: '+1234567893',
+        role: 'UI/UX Designer',
+        department: 'Design',
+        supervisor: 'Office Manager',
+        startDate: DateTime.now().subtract(const Duration(days: 180)),
+        staffType: StaffType.staff,
+        createdAt: DateTime.now(),
+      ),
+      StaffModel(
+        id: 'staff-rec-3',
+        fullName: 'Mike Johnson',
+        email: 'mike.intern@fluentian.com',
+        phone: '+1234567894',
+        role: 'Marketing Intern',
+        department: 'Marketing',
+        supervisor: 'Office Manager',
+        startDate: DateTime.now().subtract(const Duration(days: 30)),
+        staffType: StaffType.intern,
+        endDate: DateTime.now().add(const Duration(days: 60)),
+        assignedProject: 'Social Media Campaign',
+        progressStatus: InternProgressStatus.notStarted,
+        createdAt: DateTime.now(),
+      ),
+      StaffModel(
+        id: 'staff-rec-4',
+        fullName: 'Lisa Wang',
+        email: 'lisa.intern@fluentian.com',
+        phone: '+1234567895',
+        role: 'Backend Developer Intern',
+        department: 'Development',
+        supervisor: 'System Admin',
+        startDate: DateTime.now().subtract(const Duration(days: 45)),
+        staffType: StaffType.intern,
+        endDate: DateTime.now().add(const Duration(days: 45)),
+        assignedProject: 'API Integration',
+        progressStatus: InternProgressStatus.inProgress,
+        createdAt: DateTime.now(),
+      ),
+    ];
+
+    for (var staff in staffRecords) {
+      await db.insert('staff', staff.toMap());
+    }
+
+    // Seed initial activity
+    final activity = ActivityModel(
+      id: 'activity-1',
+      actionType: 'Created',
+      module: 'Budget',
+      recordTitle: 'Project Revenue - 15000',
+      performedBy: 'System Admin',
+      dateTime: DateTime.now().subtract(const Duration(days: 5)),
+    );
+
+    await db.insert('activity_log', activity.toMap());
   }
 
-  Future<void> _seedDemoData(Database db) async {
-    const uuid = Uuid();
-    final now = DateTime.now();
-    final nowStr = now.toIso8601String();
-
-    // Budget seed
-    final budgetItems = [
-      {
-        'id': uuid.v4(),
-        'type': 'income',
-        'amount': 15000.0,
-        'category': 'Project Revenue',
-        'payment_method': 'Bank Transfer',
-        'date': now.subtract(const Duration(days: 5)).toIso8601String(),
-        'note': 'Q2 project payment received',
-        'receipt_path': null,
-        'added_by': 'System Admin',
-        'created_at': nowStr,
-      },
-      {
-        'id': uuid.v4(),
-        'type': 'expense',
-        'amount': 2500.0,
-        'category': 'Office Supplies',
-        'payment_method': 'Cash',
-        'date': now.subtract(const Duration(days: 3)).toIso8601String(),
-        'note': 'Office equipment purchase',
-        'receipt_path': null,
-        'added_by': 'Office Manager',
-        'created_at': nowStr,
-      },
-      {
-        'id': uuid.v4(),
-        'type': 'expense',
-        'amount': 800.0,
-        'category': 'Utilities',
-        'payment_method': 'Bank Transfer',
-        'date': now.subtract(const Duration(days: 1)).toIso8601String(),
-        'note': 'Monthly electricity bill',
-        'receipt_path': null,
-        'added_by': 'Office Manager',
-        'created_at': nowStr,
-      },
-    ];
-
-    for (final item in budgetItems) {
-      await db.insert('budget', item);
-    }
-
-    // Tasks seed
-    final adminIdRow = await db.query('users', where: 'role = ?', whereArgs: ['admin'], limit: 1);
-    final staffIdRow = await db.query('users', where: 'role = ?', whereArgs: ['staff'], limit: 1);
-    final adminId = adminIdRow.isNotEmpty ? adminIdRow.first['id'] as String : '';
-    final staffId = staffIdRow.isNotEmpty ? staffIdRow.first['id'] as String : '';
-
-    final tasks = [
-      {
-        'id': uuid.v4(),
-        'title': 'Finalize Q2 Report',
-        'description': 'Compile and finalize the quarterly operations report for Q2.',
-        'assignee_id': staffId,
-        'assignee_name': 'Alex Intern',
-        'created_by_id': adminId,
-        'created_by_name': 'System Admin',
-        'priority': 'high',
-        'due_date': now.add(const Duration(days: 3)).toIso8601String(),
-        'status': 'in_progress',
-        'created_at': nowStr,
-        'updated_at': null,
-      },
-      {
-        'id': uuid.v4(),
-        'title': 'Update Staff Records',
-        'description': 'Review and update all staff and intern records in the system.',
-        'assignee_id': staffId,
-        'assignee_name': 'Alex Intern',
-        'created_by_id': adminId,
-        'created_by_name': 'System Admin',
-        'priority': 'medium',
-        'due_date': now.add(const Duration(days: 7)).toIso8601String(),
-        'status': 'pending',
-        'created_at': nowStr,
-        'updated_at': null,
-      },
-      {
-        'id': uuid.v4(),
-        'title': 'Review Budget Entries',
-        'description': 'Cross-check all budget entries for the current month.',
-        'assignee_id': adminId,
-        'assignee_name': 'System Admin',
-        'created_by_id': adminId,
-        'created_by_name': 'System Admin',
-        'priority': 'urgent',
-        'due_date': now.add(const Duration(days: 1)).toIso8601String(),
-        'status': 'pending',
-        'created_at': nowStr,
-        'updated_at': null,
-      },
-    ];
-
-    for (final task in tasks) {
-      await db.insert('tasks', task);
-    }
-
-    // Inbound letters seed
-    await db.insert('inbound_letters', {
-      'id': uuid.v4(),
-      'reference_number': 'IN-2025-001',
-      'sender': 'Ministry of Education',
-      'received_date': now.subtract(const Duration(days: 2)).toIso8601String(),
-      'subject': 'Internship Program Endorsement',
-      'description': 'Official endorsement of the Fluentian internship program.',
-      'assigned_person': 'System Admin',
-      'status': 'received',
-      'attachment_path': null,
-      'created_by': 'System Admin',
-      'created_at': nowStr,
-    });
-
-    // Outbound letters seed
-    await db.insert('outbound_letters', {
-      'id': uuid.v4(),
-      'reference_number': 'OUT-2025-001',
-      'recipient': 'Local University',
-      'sent_date': now.subtract(const Duration(days: 4)).toIso8601String(),
-      'subject': 'Internship Offer Letter',
-      'description': 'Formal offer for internship positions at Fluentian.',
-      'prepared_by': 'System Admin',
-      'status': 'delivered',
-      'attachment_path': null,
-      'created_by': 'System Admin',
-      'created_at': nowStr,
-    });
-
-    // Reference letter seed
-    await db.insert('reference_letters', {
-      'id': uuid.v4(),
-      'reference_number': 'REF-2025-001',
-      'person_or_organization': 'Alex Intern',
-      'purpose': 'Employment Reference',
-      'issued_date': now.subtract(const Duration(days: 1)).toIso8601String(),
-      'prepared_by': 'Office Manager',
-      'approved_by': 'System Admin',
-      'status': 'issued',
-      'notes': 'Excellent performance during internship.',
-      'attachment_path': null,
-      'created_by': 'System Admin',
-      'created_at': nowStr,
-    });
-
-    // Staff seed
-    await db.insert('staff', {
-      'id': uuid.v4(),
-      'full_name': 'Sarah Johnson',
-      'email': 'sarah.j@fluentian.com',
-      'phone': '+1234567893',
-      'role': 'Senior Developer',
-      'department': 'Development',
-      'is_active': 1,
-      'supervisor': 'System Admin',
-      'start_date': now.subtract(const Duration(days: 180)).toIso8601String(),
-      'staff_type': 'staff',
-      'end_date': null,
-      'assigned_project': null,
-      'progress_status': null,
-      'final_submission_link': null,
-      'evaluation_note': null,
-      'created_at': nowStr,
-    });
-
-    await db.insert('staff', {
-      'id': uuid.v4(),
-      'full_name': 'Alex Intern',
-      'email': 'alex.intern@fluentian.com',
-      'phone': '+1234567892',
-      'role': 'Mobile Developer Intern',
-      'department': 'Development',
-      'is_active': 1,
-      'supervisor': 'Sarah Johnson',
-      'start_date': now.subtract(const Duration(days: 60)).toIso8601String(),
-      'staff_type': 'intern',
-      'end_date': now.add(const Duration(days: 30)).toIso8601String(),
-      'assigned_project': 'Fluentian Ops Mobile App',
-      'progress_status': 'in_progress',
-      'final_submission_link': null,
-      'evaluation_note': 'Showing strong progress.',
-      'created_at': nowStr,
-    });
-
-    // Activity log seed
-    final activities = [
-      {
-        'id': uuid.v4(),
-        'action_type': 'Created',
-        'module': 'Budget',
-        'record_title': 'Project Revenue - 15000',
-        'performed_by': 'System Admin',
-        'date_time': now.subtract(const Duration(days: 5)).toIso8601String(),
-      },
-      {
-        'id': uuid.v4(),
-        'action_type': 'Created',
-        'module': 'Task',
-        'record_title': 'Finalize Q2 Report',
-        'performed_by': 'System Admin',
-        'date_time': now.subtract(const Duration(hours: 3)).toIso8601String(),
-      },
-      {
-        'id': uuid.v4(),
-        'action_type': 'Registered',
-        'module': 'Inbound Letter',
-        'record_title': 'IN-2025-001 - Internship Program Endorsement',
-        'performed_by': 'System Admin',
-        'date_time': now.subtract(const Duration(days: 2)).toIso8601String(),
-      },
-      {
-        'id': uuid.v4(),
-        'action_type': 'Issued',
-        'module': 'Reference Letter',
-        'record_title': 'REF-2025-001 - Alex Intern',
-        'performed_by': 'System Admin',
-        'date_time': now.subtract(const Duration(days: 1)).toIso8601String(),
-      },
-    ];
-
-    for (final a in activities) {
-      await db.insert('activity_log', a);
-    }
-  }
-
-  Future<void> logActivity({
-    required String actionType,
-    required String module,
-    required String recordTitle,
-    required String performedBy,
-  }) async {
+  // Helper methods to clear all data (for testing)
+  Future<void> clearAllData() async {
     final db = await database;
-    await db.insert('activity_log', {
-      'id': const Uuid().v4(),
-      'action_type': actionType,
-      'module': module,
-      'record_title': recordTitle,
-      'performed_by': performedBy,
-      'date_time': DateTime.now().toIso8601String(),
-    });
+    await db.delete('users');
+    await db.delete('budget');
+    await db.delete('tasks');
+    await db.delete('inbound_letters');
+    await db.delete('outbound_letters');
+    await db.delete('reference_letters');
+    await db.delete('staff');
+    await db.delete('activity_log');
+    await _seedInitialData(db);
   }
 }

@@ -2,12 +2,15 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/services/export_service.dart';
 import '../../../data/repositories/budget_repository.dart';
 import '../../../data/repositories/task_repository.dart';
 import '../../../data/repositories/letter_repository.dart';
 import '../../../data/repositories/staff_repository.dart';
 import '../../../data/models/task_model.dart';
 import '../../../data/models/staff_model.dart';
+import '../../../data/models/budget_model.dart';
+import '../main_shell.dart';
 
 class ReportsScreen extends StatefulWidget {
   const ReportsScreen({super.key});
@@ -29,15 +32,18 @@ class _ReportsScreenState extends State<ReportsScreen>
   // Budget
   double _income = 0, _expenses = 0;
   Map<String, double> _expenseByCategory = {};
+  List<BudgetModel> _budgets = [];
 
   // Tasks
   Map<TaskStatus, int> _taskCounts = {};
+  List<TaskModel> _tasks = [];
 
   // Letters
   int _inboundCount = 0, _outboundCount = 0;
 
   // Staff
   int _staffCount = 0, _internCount = 0;
+  List<StaffModel> _allStaff = [];
 
   DateTime _selectedMonth = DateTime.now();
 
@@ -57,10 +63,12 @@ class _ReportsScreenState extends State<ReportsScreen>
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
+      final budgets = await _budgetRepo.getAll();
       final income = await _budgetRepo.getTotalIncome(month: _selectedMonth);
       final expenses = await _budgetRepo.getTotalExpenses(month: _selectedMonth);
       final expByCategory = await _budgetRepo.getExpensesByCategory(month: _selectedMonth);
 
+      final tasks = await _taskRepo.getAll();
       final Map<TaskStatus, int> tCounts = {};
       for (final s in TaskStatus.values) {
         tCounts[s] = await _taskRepo.countByStatus(s);
@@ -69,19 +77,23 @@ class _ReportsScreenState extends State<ReportsScreen>
       final inbound = await _letterRepo.countInbound();
       final outbound = await _letterRepo.countOutbound();
 
-      final allStaff = await _staffRepo.getAll(staffType: StaffType.staff);
-      final allInterns = await _staffRepo.getAll(staffType: StaffType.intern);
+      final allStaff = await _staffRepo.getAll();
+      final staffList = await _staffRepo.getAll(staffType: StaffType.staff);
+      final internList = await _staffRepo.getAll(staffType: StaffType.intern);
 
       if (mounted) {
         setState(() {
+          _budgets = budgets;
           _income = income;
           _expenses = expenses;
           _expenseByCategory = expByCategory;
+          _tasks = tasks;
           _taskCounts = tCounts;
           _inboundCount = inbound;
           _outboundCount = outbound;
-          _staffCount = allStaff.length;
-          _internCount = allInterns.length;
+          _allStaff = allStaff;
+          _staffCount = staffList.length;
+          _internCount = internList.length;
           _loading = false;
         });
       }
@@ -111,18 +123,10 @@ class _ReportsScreenState extends State<ReportsScreen>
 
     return Scaffold(
       appBar: AppBar(
-        leading: Builder(
-          builder: (ctx) => IconButton(
-            icon: const Icon(Icons.menu),
-            onPressed: () => Scaffold.of(ctx).openDrawer(),
-          ),
-        ),
+        leading: const MenuIconButton(),
         title: const Text('Reports'),
         bottom: TabBar(
           controller: _tabs,
-          indicatorColor: Colors.white,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
           isScrollable: true,
           tabs: const [
             Tab(text: 'Budget'),
@@ -146,13 +150,18 @@ class _ReportsScreenState extends State<ReportsScreen>
                   fmt: fmt,
                   selectedMonth: _selectedMonth,
                   onPickMonth: _pickMonth,
+                  budgets: _budgets,
                 ),
                 // Tasks report
-                _TaskReport(taskCounts: _taskCounts),
+                _TaskReport(taskCounts: _taskCounts, tasks: _tasks),
                 // Letters report
                 _LettersReport(inbound: _inboundCount, outbound: _outboundCount),
                 // Staff report
-                _StaffReport(staffCount: _staffCount, internCount: _internCount),
+                _StaffReport(
+                  staffCount: _staffCount,
+                  internCount: _internCount,
+                  allStaff: _allStaff,
+                ),
               ],
             ),
     );
@@ -165,6 +174,7 @@ class _BudgetReport extends StatelessWidget {
   final NumberFormat fmt;
   final DateTime selectedMonth;
   final VoidCallback onPickMonth;
+  final List<BudgetModel> budgets;
 
   const _BudgetReport({
     required this.income,
@@ -174,6 +184,7 @@ class _BudgetReport extends StatelessWidget {
     required this.fmt,
     required this.selectedMonth,
     required this.onPickMonth,
+    required this.budgets,
   });
 
   @override
@@ -192,6 +203,26 @@ class _BudgetReport extends StatelessWidget {
                 onPressed: onPickMonth,
                 icon: const Icon(Icons.calendar_month, size: 16),
                 label: Text(DateFormat('MMM yyyy').format(selectedMonth)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () => ExportService.exportBudgetToPdf(context, budgets),
+                  icon: const Icon(Icons.picture_as_pdf, size: 16),
+                  label: const Text('Export PDF'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () => ExportService.exportBudgetToExcel(context, budgets),
+                  icon: const Icon(Icons.table_chart, size: 16),
+                  label: const Text('Export Excel'),
+                ),
               ),
             ],
           ),
@@ -223,21 +254,46 @@ class _BudgetReport extends StatelessWidget {
 
 class _TaskReport extends StatelessWidget {
   final Map<TaskStatus, int> taskCounts;
-  const _TaskReport({required this.taskCounts});
+  final List<TaskModel> tasks;
+  const _TaskReport({required this.taskCounts, required this.tasks});
 
   @override
   Widget build(BuildContext context) {
     final total = taskCounts.values.fold(0, (a, b) => a + b);
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
-      child: _ReportCard(
-        title: 'Task Summary',
+      child: Column(
         children: [
-          ...taskCounts.entries.map(
-            (e) => _ReportRow(e.key.label, e.value.toString()),
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () => ExportService.exportTasksToPdf(context, tasks),
+                  icon: const Icon(Icons.picture_as_pdf, size: 16),
+                  label: const Text('Export PDF'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () => ExportService.exportTasksToExcel(context, tasks),
+                  icon: const Icon(Icons.table_chart, size: 16),
+                  label: const Text('Export Excel'),
+                ),
+              ),
+            ],
           ),
-          const Divider(),
-          _ReportRow('Total Tasks', total.toString(), isBold: true),
+          const SizedBox(height: 16),
+          _ReportCard(
+            title: 'Task Summary',
+            children: [
+              ...taskCounts.entries.map(
+                (e) => _ReportRow(e.key.label, e.value.toString()),
+              ),
+              const Divider(),
+              _ReportRow('Total Tasks', total.toString(), isBold: true),
+            ],
+          ),
         ],
       ),
     );
@@ -267,19 +323,48 @@ class _LettersReport extends StatelessWidget {
 
 class _StaffReport extends StatelessWidget {
   final int staffCount, internCount;
-  const _StaffReport({required this.staffCount, required this.internCount});
+  final List<StaffModel> allStaff;
+  const _StaffReport({
+    required this.staffCount,
+    required this.internCount,
+    required this.allStaff,
+  });
 
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
-      child: _ReportCard(
-        title: 'Staff & Intern Summary',
+      child: Column(
         children: [
-          _ReportRow('Staff Members', staffCount.toString()),
-          _ReportRow('Interns', internCount.toString()),
-          const Divider(),
-          _ReportRow('Total', (staffCount + internCount).toString(), isBold: true),
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () => ExportService.exportStaffToPdf(context, allStaff),
+                  icon: const Icon(Icons.picture_as_pdf, size: 16),
+                  label: const Text('Export PDF'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () => ExportService.exportStaffToExcel(context, allStaff),
+                  icon: const Icon(Icons.table_chart, size: 16),
+                  label: const Text('Export Excel'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _ReportCard(
+            title: 'Staff & Intern Summary',
+            children: [
+              _ReportRow('Staff Members', staffCount.toString()),
+              _ReportRow('Interns', internCount.toString()),
+              const Divider(),
+              _ReportRow('Total', (staffCount + internCount).toString(), isBold: true),
+            ],
+          ),
         ],
       ),
     );

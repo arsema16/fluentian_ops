@@ -1,9 +1,11 @@
 // lib/presentation/screens/letters/inbound_letter_form_screen.dart
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:file_picker/file_picker.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/services/session_service.dart';
-import '../../../data/database/database_helper.dart';
+import '../../../data/store/app_store.dart';
 import '../../../data/models/letter_model.dart';
 import '../../../data/repositories/letter_repository.dart';
 import '../../../widgets/app_text_field.dart';
@@ -29,6 +31,7 @@ class _InboundLetterFormScreenState extends State<InboundLetterFormScreen> {
   final _assignedCtrl = TextEditingController();
   DateTime _receivedDate = DateTime.now();
   InboundLetterStatus _status = InboundLetterStatus.received;
+  String? _attachmentPath;
   InboundLetterModel? _existing;
 
   bool get _isEdit => widget.letterId != null;
@@ -51,10 +54,9 @@ class _InboundLetterFormScreenState extends State<InboundLetterFormScreen> {
 
   Future<void> _loadExisting() async {
     setState(() => _loading = true);
-    final db = await DatabaseHelper().database;
-    final rows = await db.query('inbound_letters', where: 'id = ?', whereArgs: [widget.letterId]);
-    if (rows.isNotEmpty) {
-      _existing = InboundLetterModel.fromMap(rows.first);
+    final letters = await _repo.getInbound();
+    _existing = letters.firstWhere((l) => l.id == widget.letterId);
+    if (_existing != null) {
       _refCtrl.text = _existing!.referenceNumber;
       _senderCtrl.text = _existing!.sender;
       _subjectCtrl.text = _existing!.subject;
@@ -62,8 +64,22 @@ class _InboundLetterFormScreenState extends State<InboundLetterFormScreen> {
       _assignedCtrl.text = _existing!.assignedPerson;
       _receivedDate = _existing!.receivedDate;
       _status = _existing!.status;
+      _attachmentPath = _existing!.attachmentPath;
     }
     setState(() => _loading = false);
+  }
+
+  Future<void> _pickFile() async {
+    FilePickerResult? result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf'],
+    );
+
+    if (result != null) {
+      setState(() {
+        _attachmentPath = result.files.single.name;
+      });
+    }
   }
 
   Future<void> _pickDate() async {
@@ -89,6 +105,7 @@ class _InboundLetterFormScreenState extends State<InboundLetterFormScreen> {
         description: _descCtrl.text.trim(),
         assignedPerson: _assignedCtrl.text.trim(),
         status: _status,
+        attachmentPath: _attachmentPath,
         createdBy: SessionService.currentUser?.name ?? '',
         createdAt: DateTime.now(),
       );
@@ -97,7 +114,7 @@ class _InboundLetterFormScreenState extends State<InboundLetterFormScreen> {
       } else {
         await _repo.insertInbound(model);
       }
-      await DatabaseHelper().logActivity(
+      await AppStore.instance.logActivity(
         actionType: _isEdit ? 'Updated' : 'Registered',
         module: 'Inbound Letter',
         recordTitle: '${model.referenceNumber} - ${model.subject}',
@@ -118,7 +135,13 @@ class _InboundLetterFormScreenState extends State<InboundLetterFormScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_isEdit ? 'Edit Inbound Letter' : 'Register Inbound Letter')),
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => context.pop(),
+        ),
+        title: Text(_isEdit ? 'Edit Inbound Letter' : 'Register Inbound Letter'),
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
@@ -185,6 +208,44 @@ class _InboundLetterFormScreenState extends State<InboundLetterFormScreen> {
                                   .map((s) => DropdownMenuItem(value: s, child: Text(s.label)))
                                   .toList(),
                               onChanged: (v) => setState(() => _status = v ?? InboundLetterStatus.received),
+                            ),
+                            const SizedBox(height: 14),
+                            // Attachment
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                const Text('Attachment',
+                                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                                const SizedBox(height: 8),
+                                if (_attachmentPath != null)
+                                  Container(
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primary.withValues(alpha: 0.1),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        const Icon(Icons.attach_file, color: AppColors.primary),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(_attachmentPath!,
+                                              style: const TextStyle(fontSize: 13)),
+                                        ),
+                                        IconButton(
+                                          icon: const Icon(Icons.close, color: AppColors.danger),
+                                          onPressed: () => setState(() => _attachmentPath = null),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                const SizedBox(height: 8),
+                                OutlinedButton.icon(
+                                  icon: const Icon(Icons.upload_file),
+                                  label: const Text('Upload Attachment'),
+                                  onPressed: _pickFile,
+                                ),
+                              ],
                             ),
                           ],
                         ),

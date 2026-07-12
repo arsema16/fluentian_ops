@@ -5,16 +5,62 @@ import '../../core/constants/app_colors.dart';
 import '../../core/services/session_service.dart';
 import '../../data/models/user_model.dart';
 
-class MainShell extends StatelessWidget {
+class MainShell extends StatefulWidget {
   final Widget child;
 
   const MainShell({super.key, required this.child});
 
   @override
+  State<MainShell> createState() => _MainShellState();
+}
+
+class _MainShellState extends State<MainShell> {
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
+
+  @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: child,
-      drawer: _AppDrawer(),
+    return MainShellScaffoldKey(
+      scaffoldKey: _scaffoldKey,
+      child: Scaffold(
+        key: _scaffoldKey,
+        body: widget.child,
+        drawer: _AppDrawer(),
+      ),
+    );
+  }
+}
+
+/// A widget that provides access to the main shell's scaffold key
+class MainShellScaffoldKey extends InheritedWidget {
+  final GlobalKey<ScaffoldState> scaffoldKey;
+
+  const MainShellScaffoldKey({
+    super.key,
+    required super.child,
+    required this.scaffoldKey,
+  });
+
+  static MainShellScaffoldKey of(BuildContext context) {
+    final result = context.dependOnInheritedWidgetOfExactType<MainShellScaffoldKey>();
+    assert(result != null, 'No MainShellScaffoldKey found in context');
+    return result!;
+  }
+
+  @override
+  bool updateShouldNotify(MainShellScaffoldKey old) => scaffoldKey != old.scaffoldKey;
+}
+
+/// A reusable menu icon button that opens the main shell's drawer
+class MenuIconButton extends StatelessWidget {
+  const MenuIconButton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Builder(
+      builder: (ctx) => IconButton(
+        icon: const Icon(Icons.menu),
+        onPressed: () => MainShellScaffoldKey.of(ctx).scaffoldKey.currentState?.openDrawer(),
+      ),
     );
   }
 }
@@ -108,11 +154,12 @@ class _AppDrawer extends StatelessWidget {
                   label: 'Reports',
                   route: '/reports',
                 ),
-                const _DrawerItem(
-                  icon: Icons.history_outlined,
-                  label: 'Activity Log',
-                  route: '/activity',
-                ),
+                if (isAdminOrManager)
+                  const _DrawerItem(
+                    icon: Icons.history_outlined,
+                    label: 'Activity Log',
+                    route: '/activity',
+                  ),
                 const Divider(),
                 const _DrawerItem(
                   icon: Icons.person_outline,

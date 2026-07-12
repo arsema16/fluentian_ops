@@ -54,9 +54,11 @@ class SessionService {
       name: name,
       email: email,
       passwordHash: '', // not stored — not needed post-login
+      passwordSalt: '', // not stored — not needed post-login
       role: UserRoleExt.fromString(roleStr),
       department: dept,
       phone: phone,
+      isActive: true,
       createdAt: DateTime.now(),
     );
     return true;

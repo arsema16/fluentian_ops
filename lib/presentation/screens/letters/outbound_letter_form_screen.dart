@@ -1,9 +1,10 @@
 // lib/presentation/screens/letters/outbound_letter_form_screen.dart
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/services/session_service.dart';
-import '../../../data/database/database_helper.dart';
+import '../../../data/store/app_store.dart';
 import '../../../data/models/letter_model.dart';
 import '../../../data/repositories/letter_repository.dart';
 import '../../../widgets/app_text_field.dart';
@@ -52,10 +53,9 @@ class _OutboundLetterFormScreenState extends State<OutboundLetterFormScreen> {
 
   Future<void> _loadExisting() async {
     setState(() => _loading = true);
-    final db = await DatabaseHelper().database;
-    final rows = await db.query('outbound_letters', where: 'id = ?', whereArgs: [widget.letterId]);
-    if (rows.isNotEmpty) {
-      _existing = OutboundLetterModel.fromMap(rows.first);
+    final letters = await _repo.getOutbound();
+    _existing = letters.firstWhere((l) => l.id == widget.letterId);
+    if (_existing != null) {
       _refCtrl.text = _existing!.referenceNumber;
       _recipientCtrl.text = _existing!.recipient;
       _subjectCtrl.text = _existing!.subject;
@@ -98,7 +98,7 @@ class _OutboundLetterFormScreenState extends State<OutboundLetterFormScreen> {
       } else {
         await _repo.insertOutbound(model);
       }
-      await DatabaseHelper().logActivity(
+      await AppStore.instance.logActivity(
         actionType: _isEdit ? 'Updated' : 'Registered',
         module: 'Outbound Letter',
         recordTitle: '${model.referenceNumber} - ${model.subject}',
@@ -119,7 +119,13 @@ class _OutboundLetterFormScreenState extends State<OutboundLetterFormScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_isEdit ? 'Edit Outbound Letter' : 'Register Outbound Letter')),
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => context.pop(),
+        ),
+        title: Text(_isEdit ? 'Edit Outbound Letter' : 'Register Outbound Letter'),
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(

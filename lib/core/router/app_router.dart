@@ -8,16 +8,21 @@ import '../../presentation/screens/main_shell.dart';
 import '../../presentation/screens/dashboard/dashboard_screen.dart';
 import '../../presentation/screens/budget/budget_screen.dart';
 import '../../presentation/screens/budget/budget_form_screen.dart';
+import '../../presentation/screens/budget/budget_detail_screen.dart';
 import '../../presentation/screens/tasks/tasks_screen.dart';
 import '../../presentation/screens/tasks/task_form_screen.dart';
 import '../../presentation/screens/tasks/task_detail_screen.dart';
 import '../../presentation/screens/letters/letters_screen.dart';
 import '../../presentation/screens/letters/inbound_letter_form_screen.dart';
 import '../../presentation/screens/letters/outbound_letter_form_screen.dart';
+import '../../presentation/screens/letters/inbound_letter_detail_screen.dart';
+import '../../presentation/screens/letters/outbound_letter_detail_screen.dart';
 import '../../presentation/screens/reference_letters/reference_letters_screen.dart';
 import '../../presentation/screens/reference_letters/reference_letter_form_screen.dart';
+import '../../presentation/screens/reference_letters/reference_letter_detail_screen.dart';
 import '../../presentation/screens/staff/staff_screen.dart';
 import '../../presentation/screens/staff/staff_form_screen.dart';
+import '../../presentation/screens/staff/staff_detail_screen.dart';
 import '../../presentation/screens/reports/reports_screen.dart';
 import '../../presentation/screens/activity/activity_screen.dart';
 import '../../presentation/screens/settings/settings_screen.dart';
@@ -65,6 +70,12 @@ final appRouter = GoRouter(
               builder: (ctx, state) =>
                   BudgetFormScreen(budgetId: state.pathParameters['id']),
             ),
+            GoRoute(
+              path: 'detail/:id',
+              parentNavigatorKey: _rootKey,
+              builder: (ctx, state) =>
+                  BudgetDetailScreen(budgetId: state.pathParameters['id']!),
+            ),
           ],
         ),
         GoRoute(
@@ -106,6 +117,12 @@ final appRouter = GoRouter(
                   InboundLetterFormScreen(letterId: state.pathParameters['id']),
             ),
             GoRoute(
+              path: 'inbound/detail/:id',
+              parentNavigatorKey: _rootKey,
+              builder: (ctx, state) =>
+                  InboundLetterDetailScreen(letterId: state.pathParameters['id']!),
+            ),
+            GoRoute(
               path: 'outbound/add',
               parentNavigatorKey: _rootKey,
               builder: (ctx, _) => const OutboundLetterFormScreen(),
@@ -115,6 +132,12 @@ final appRouter = GoRouter(
               parentNavigatorKey: _rootKey,
               builder: (ctx, state) => OutboundLetterFormScreen(
                   letterId: state.pathParameters['id']),
+            ),
+            GoRoute(
+              path: 'outbound/detail/:id',
+              parentNavigatorKey: _rootKey,
+              builder: (ctx, state) =>
+                  OutboundLetterDetailScreen(letterId: state.pathParameters['id']!),
             ),
           ],
         ),
@@ -133,6 +156,12 @@ final appRouter = GoRouter(
               builder: (ctx, state) => ReferenceLetterFormScreen(
                   letterId: state.pathParameters['id']),
             ),
+            GoRoute(
+              path: 'detail/:id',
+              parentNavigatorKey: _rootKey,
+              builder: (ctx, state) => ReferenceLetterDetailScreen(
+                  letterId: state.pathParameters['id']!),
+            ),
           ],
         ),
         GoRoute(
@@ -150,6 +179,12 @@ final appRouter = GoRouter(
               builder: (ctx, state) =>
                   StaffFormScreen(staffId: state.pathParameters['id']),
             ),
+            GoRoute(
+              path: 'detail/:id',
+              parentNavigatorKey: _rootKey,
+              builder: (ctx, state) =>
+                  StaffDetailScreen(staffId: state.pathParameters['id']!),
+            ),
           ],
         ),
         GoRoute(
@@ -158,6 +193,10 @@ final appRouter = GoRouter(
         ),
         GoRoute(
           path: '/activity',
+          redirect: (ctx, state) {
+            if (!SessionService.isAdminOrManager()) return '/dashboard';
+            return null;
+          },
           builder: (ctx, _) => const ActivityScreen(),
         ),
         GoRoute(

@@ -9,11 +9,10 @@ A Flutter mobile application built for Fluentian's internal operations managemen
 | Technology | Purpose |
 |---|---|
 | Flutter (Dart) | Cross-platform mobile UI framework |
-| sqflite + sqflite_common_ffi | Local SQLite database (mobile + desktop) |
 | flutter_bloc | BLoC state management |
 | go_router | Declarative navigation + route guards |
 | shared_preferences | Session persistence across app restarts |
-| bcrypt | Secure password hashing |
+| crypto | Secure password hashing (SHA-256) |
 | google_fonts (Inter) | Typography |
 | uuid | Unique ID generation |
 | intl | Date/number formatting |

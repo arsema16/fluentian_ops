@@ -1,10 +1,14 @@
 // lib/presentation/screens/tasks/task_form_screen.dart
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:timezone/data/latest_all.dart' as tz;
+import 'package:timezone/timezone.dart' as tz;
 import '../../../core/constants/app_colors.dart';
 import '../../../core/services/auth_service.dart';
 import '../../../core/services/session_service.dart';
-import '../../../data/database/database_helper.dart';
+import '../../../core/services/notification_service.dart';
+import '../../../data/store/app_store.dart';
 import '../../../data/models/task_model.dart';
 import '../../../data/models/user_model.dart';
 import '../../../data/repositories/task_repository.dart';
@@ -102,8 +106,9 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
 
     final currentUser = SessionService.currentUser!;
     try {
+      TaskModel task;
       if (_isEdit && _existing != null) {
-        final updated = _existing!.copyWith(
+        task = _existing!.copyWith(
           title: _titleCtrl.text.trim(),
           description: _descCtrl.text.trim(),
           assigneeId: _assignee!.id,
@@ -113,15 +118,15 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
           status: _status,
           updatedAt: DateTime.now(),
         );
-        await _repo.update(updated);
-        await DatabaseHelper().logActivity(
+        await _repo.update(task);
+        await AppStore.instance.logActivity(
           actionType: 'Updated',
           module: 'Task',
-          recordTitle: updated.title,
+          recordTitle: task.title,
           performedBy: currentUser.name,
         );
       } else {
-        final task = TaskModel(
+        task = TaskModel(
           id: '',
           title: _titleCtrl.text.trim(),
           description: _descCtrl.text.trim(),
@@ -135,13 +140,28 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
           createdAt: DateTime.now(),
         );
         await _repo.insert(task);
-        await DatabaseHelper().logActivity(
+        await AppStore.instance.logActivity(
           actionType: 'Created',
           module: 'Task',
           recordTitle: task.title,
           performedBy: currentUser.name,
         );
       }
+
+      // Schedule a notification for the due date (1 day before)
+      final notificationId = task.id.hashCode;
+      final scheduledDate = tz.TZDateTime.from(
+        _dueDate.subtract(const Duration(days: 1)),
+        tz.local,
+      );
+
+      await NotificationService.scheduleNotification(
+        id: notificationId,
+        title: 'Task Reminder',
+        body: '"${task.title}" is due tomorrow!',
+        scheduledDate: scheduledDate,
+      );
+
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
@@ -157,7 +177,13 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_isEdit ? 'Edit Task' : 'New Task')),
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => context.pop(),
+        ),
+        title: Text(_isEdit ? 'Edit Task' : 'New Task'),
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(

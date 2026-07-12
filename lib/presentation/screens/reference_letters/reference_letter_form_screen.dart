@@ -1,9 +1,10 @@
 // lib/presentation/screens/reference_letters/reference_letter_form_screen.dart
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/services/session_service.dart';
-import '../../../data/database/database_helper.dart';
+import '../../../data/store/app_store.dart';
 import '../../../data/models/reference_letter_model.dart';
 import '../../../data/repositories/reference_letter_repository.dart';
 import '../../../widgets/app_text_field.dart';
@@ -54,10 +55,9 @@ class _ReferenceLetterFormScreenState extends State<ReferenceLetterFormScreen> {
 
   Future<void> _loadExisting() async {
     setState(() => _loading = true);
-    final db = await DatabaseHelper().database;
-    final rows = await db.query('reference_letters', where: 'id = ?', whereArgs: [widget.letterId]);
-    if (rows.isNotEmpty) {
-      _existing = ReferenceLetterModel.fromMap(rows.first);
+    final letters = await _repo.getAll();
+    _existing = letters.firstWhere((l) => l.id == widget.letterId);
+    if (_existing != null) {
       _refCtrl.text = _existing!.referenceNumber;
       _personCtrl.text = _existing!.personOrOrganization;
       _purposeCtrl.text = _existing!.purpose;
@@ -102,7 +102,7 @@ class _ReferenceLetterFormScreenState extends State<ReferenceLetterFormScreen> {
       } else {
         await _repo.insert(model);
       }
-      await DatabaseHelper().logActivity(
+      await AppStore.instance.logActivity(
         actionType: _isEdit ? 'Updated' : 'Created',
         module: 'Reference Letter',
         recordTitle: '${model.referenceNumber} - ${model.personOrOrganization}',
@@ -123,7 +123,13 @@ class _ReferenceLetterFormScreenState extends State<ReferenceLetterFormScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_isEdit ? 'Edit Reference Letter' : 'New Reference Letter')),
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => context.pop(),
+        ),
+        title: Text(_isEdit ? 'Edit Reference Letter' : 'New Reference Letter'),
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(

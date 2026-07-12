@@ -4,9 +4,85 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/services/session_service.dart';
+import '../../../core/services/firebase_service.dart';
+import '../../../data/repositories/budget_repository.dart';
+import '../../../data/repositories/task_repository.dart';
+import '../../../data/repositories/letter_repository.dart';
+import '../../../data/repositories/reference_letter_repository.dart';
+import '../../../data/repositories/staff_repository.dart';
+import '../main_shell.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  bool _isSyncing = false;
+
+  Future<void> _handleSync() async {
+    setState(() => _isSyncing = true);
+
+    try {
+      // Pull data from Firestore first
+      final remoteData = await FirebaseService.pullAll();
+
+      // Insert/update into local DB
+      final budgetRepo = BudgetRepository();
+      final taskRepo = TaskRepository();
+      final letterRepo = LetterRepository();
+      final refLetterRepo = ReferenceLetterRepository();
+      final staffRepo = StaffRepository();
+
+      for (final budget in remoteData['budgets']) {
+        await budgetRepo.update(budget);
+      }
+      for (final task in remoteData['tasks']) {
+        await taskRepo.update(task);
+      }
+      for (final letter in remoteData['inboundLetters']) {
+        await letterRepo.updateInbound(letter);
+      }
+      for (final letter in remoteData['outboundLetters']) {
+        await letterRepo.updateOutbound(letter);
+      }
+      for (final letter in remoteData['referenceLetters']) {
+        await refLetterRepo.update(letter);
+      }
+      for (final staff in remoteData['staff']) {
+        await staffRepo.update(staff);
+      }
+
+      // Now push local data to Firestore
+      await FirebaseService.syncAll(
+        budgets: await budgetRepo.getAll(),
+        tasks: await taskRepo.getAll(),
+        inboundLetters: await letterRepo.getInbound(),
+        outboundLetters: await letterRepo.getOutbound(),
+        referenceLetters: await refLetterRepo.getAll(),
+        staff: await staffRepo.getAll(),
+      );
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Sync complete!')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Sync failed: $e'),
+            backgroundColor: AppColors.danger,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSyncing = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -14,12 +90,7 @@ class SettingsScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        leading: Builder(
-          builder: (ctx) => IconButton(
-            icon: const Icon(Icons.menu),
-            onPressed: () => Scaffold.of(ctx).openDrawer(),
-          ),
-        ),
+        leading: const MenuIconButton(),
         title: const Text('Settings'),
       ),
       body: ListView(
@@ -28,6 +99,21 @@ class SettingsScreen extends StatelessWidget {
           Card(
             child: Column(
               children: [
+                ListTile(
+                  leading: const Icon(Icons.cloud_sync_outlined,
+                      color: AppColors.primary),
+                  title: const Text('Sync Data'),
+                  subtitle: const Text('Sync with Firebase Firestore'),
+                  trailing: _isSyncing
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.chevron_right),
+                  onTap: _isSyncing ? null : _handleSync,
+                ),
+                const Divider(height: 1),
                 if (isAdmin)
                   ListTile(
                     leading: const Icon(Icons.manage_accounts_outlined,
@@ -65,7 +151,7 @@ class SettingsScreen extends StatelessWidget {
                   _InfoRow(
                       label: 'Description',
                       value: 'Fluentian Internal Operations Mobile App'),
-                  _InfoRow(label: 'Storage', value: 'Local SQLite Database'),
+                  _InfoRow(label: 'Storage', value: 'Local SQLite + Firebase'),
                 ],
               ),
             ),

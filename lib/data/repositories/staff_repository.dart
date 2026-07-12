@@ -4,7 +4,7 @@ import '../database/database_helper.dart';
 import '../models/staff_model.dart';
 
 class StaffRepository {
-  final DatabaseHelper _db = DatabaseHelper();
+  final _dbHelper = DatabaseHelper.instance;
   final _uuid = const Uuid();
 
   Future<List<StaffModel>> getAll({
@@ -12,7 +12,7 @@ class StaffRepository {
     bool? isActive,
     String? search,
   }) async {
-    final db = await _db.database;
+    final db = await _dbHelper.database;
     final conditions = <String>[];
     final args = <dynamic>[];
 
@@ -31,12 +31,12 @@ class StaffRepository {
 
     final where = conditions.isNotEmpty ? conditions.join(' AND ') : null;
     final rows = await db.query('staff',
-        where: where, whereArgs: args.isNotEmpty ? args : null, orderBy: 'full_name ASC');
+      where: where, whereArgs: args.isNotEmpty ? args : null, orderBy: 'full_name ASC');
     return rows.map(StaffModel.fromMap).toList();
   }
 
   Future<StaffModel> insert(StaffModel model) async {
-    final db = await _db.database;
+    final db = await _dbHelper.database;
     final item = StaffModel(
       id: _uuid.v4(),
       fullName: model.fullName,
@@ -60,17 +60,24 @@ class StaffRepository {
   }
 
   Future<void> update(StaffModel model) async {
-    final db = await _db.database;
+    final db = await _dbHelper.database;
     await db.update('staff', model.toMap(), where: 'id = ?', whereArgs: [model.id]);
   }
 
+  Future<StaffModel?> getById(String id) async {
+    final db = await _dbHelper.database;
+    final rows = await db.query('staff', where: 'id = ?', whereArgs: [id]);
+    if (rows.isEmpty) return null;
+    return StaffModel.fromMap(rows.first);
+  }
+
   Future<void> delete(String id) async {
-    final db = await _db.database;
+    final db = await _dbHelper.database;
     await db.delete('staff', where: 'id = ?', whereArgs: [id]);
   }
 
   Future<int> countActive() async {
-    final db = await _db.database;
+    final db = await _dbHelper.database;
     final rows = await db.query('staff', where: 'is_active = 1');
     return rows.length;
   }

@@ -5,10 +5,11 @@ import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../data/models/budget_model.dart';
 import '../../../data/repositories/budget_repository.dart';
-import '../../../data/database/database_helper.dart';
+import '../../../data/store/app_store.dart';
 import '../../../widgets/empty_state.dart';
 import '../../../widgets/confirm_dialog.dart';
 import '../../../core/services/session_service.dart';
+import '../main_shell.dart';
 
 class BudgetScreen extends StatefulWidget {
   const BudgetScreen({super.key});
@@ -77,7 +78,7 @@ class _BudgetScreenState extends State<BudgetScreen>
         message: 'Delete this ${item.type.label} record of ${item.amount}?');
     if (!confirm) return;
     await _repo.delete(item.id);
-    await DatabaseHelper().logActivity(
+    await AppStore.instance.logActivity(
       actionType: 'Deleted',
       module: 'Budget',
       recordTitle: '${item.type.label}: ${item.amount}',
@@ -90,18 +91,10 @@ class _BudgetScreenState extends State<BudgetScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        leading: Builder(
-          builder: (ctx) => IconButton(
-            icon: const Icon(Icons.menu),
-            onPressed: () => Scaffold.of(ctx).openDrawer(),
-          ),
-        ),
+        leading: const MenuIconButton(),
         title: const Text('Budget Tracking'),
         bottom: TabBar(
           controller: _tabs,
-          indicatorColor: Colors.white,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
           tabs: const [
             Tab(text: 'All'),
             Tab(text: 'Income'),
@@ -268,33 +261,39 @@ class _BudgetTile extends StatelessWidget {
 
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
-      child: ListTile(
-        leading: Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: (isIncome ? AppColors.accent : AppColors.danger).withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(
-            isIncome ? Icons.trending_up : Icons.trending_down,
-            color: isIncome ? AppColors.accent : AppColors.danger,
-          ),
-        ),
-        title: Text(item.category, style: const TextStyle(fontWeight: FontWeight.w600)),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
           children: [
-            Text('${item.paymentMethod} · ${DateFormat('MMM d, yyyy').format(item.date)}',
-                style: const TextStyle(fontSize: 12)),
-            if (item.note != null)
-              Text(item.note!, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-          ],
-        ),
-        trailing: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: (isIncome ? AppColors.accent : AppColors.danger).withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(
+                isIncome ? Icons.trending_up : Icons.trending_down,
+                color: isIncome ? AppColors.accent : AppColors.danger,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(item.category, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 4),
+                  Text('${item.paymentMethod} · ${DateFormat('MMM d, yyyy').format(item.date)}',
+                      style: const TextStyle(fontSize: 12)),
+                  if (item.note != null)
+                    Text(item.note!, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                  const SizedBox(height: 4),
+                  Text(item.addedBy, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
             Text(
               '${isIncome ? '+' : '-'} ${fmt.format(item.amount)}',
               style: TextStyle(
@@ -303,30 +302,21 @@ class _BudgetTile extends StatelessWidget {
                 color: isIncome ? AppColors.accent : AppColors.danger,
               ),
             ),
-            Text(item.addedBy, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
-          ],
-        ),
-        onLongPress: () => _showActions(context),
-      ),
-    );
-  }
-
-  void _showActions(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      builder: (_) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: const Text('Edit'),
-              onTap: () { Navigator.pop(context); onEdit(); },
-            ),
-            ListTile(
-              leading: const Icon(Icons.delete_outline, color: AppColors.danger),
-              title: const Text('Delete', style: TextStyle(color: AppColors.danger)),
-              onTap: () { Navigator.pop(context); onDelete(); },
+            const SizedBox(width: 8),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.edit_outlined, size: 20),
+                  onPressed: onEdit,
+                  tooltip: 'Edit',
+                ),
+                IconButton(
+                  icon: const Icon(Icons.delete_outline, size: 20, color: AppColors.danger),
+                  onPressed: onDelete,
+                  tooltip: 'Delete',
+                ),
+              ],
             ),
           ],
         ),

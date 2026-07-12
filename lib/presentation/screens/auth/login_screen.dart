@@ -1,6 +1,7 @@
 // lib/presentation/screens/auth/login_screen.dart
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/services/auth_service.dart';
 import '../../../core/services/session_service.dart';
@@ -57,7 +58,7 @@ class _LoginScreenState extends State<LoginScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(20),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 400),
               child: Column(
@@ -68,26 +69,54 @@ class _LoginScreenState extends State<LoginScreen> {
                     width: 80,
                     height: 80,
                     decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(20),
+                      gradient: AppColors.primaryGradient,
+                      borderRadius: BorderRadius.circular(24),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.primary.withOpacity(0.3),
+                          offset: const Offset(0, 6),
+                          blurRadius: 18,
+                          spreadRadius: 0,
+                        ),
+                      ],
                     ),
                     child: const Icon(Icons.business_center,
                         color: Colors.white, size: 44),
                   ),
-                  const SizedBox(height: 20),
-                  const Text('Fluentian Ops',
-                      style: TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.textPrimary)),
+                  const SizedBox(height: 18),
+                  Text(
+                    'Fluentian Ops',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
                   const SizedBox(height: 6),
-                  const Text('Internal Operations Platform',
-                      style: TextStyle(
-                          fontSize: 14, color: AppColors.textSecondary)),
-                  const SizedBox(height: 36),
+                  Text(
+                    'Internal Operations Platform',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 32),
 
                   // Form card
-                  Card(
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.03),
+                          offset: const Offset(0, 4),
+                          blurRadius: 14,
+                          spreadRadius: 0,
+                        ),
+                      ],
+                    ),
                     child: Padding(
                       padding: const EdgeInsets.all(24),
                       child: Form(
@@ -95,9 +124,14 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const Text('Sign In',
-                                style: TextStyle(
-                                    fontSize: 20, fontWeight: FontWeight.bold)),
+                            Text(
+                              'Sign In',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
                             const SizedBox(height: 20),
 
                             if (_error != null)
@@ -106,31 +140,36 @@ class _LoginScreenState extends State<LoginScreen> {
                                 padding: const EdgeInsets.all(12),
                                 decoration: BoxDecoration(
                                   color: AppColors.danger.withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(8),
+                                  borderRadius: BorderRadius.circular(12),
                                   border: Border.all(
                                       color: AppColors.danger.withValues(alpha: 0.3)),
                                 ),
                                 child: Row(
                                   children: [
                                     const Icon(Icons.error_outline,
-                                        color: AppColors.danger, size: 18),
-                                    const SizedBox(width: 8),
+                                        color: AppColors.danger, size: 20),
+                                    const SizedBox(width: 10),
                                     Expanded(
                                         child: Text(_error!,
-                                            style: const TextStyle(
-                                                color: AppColors.danger,
-                                                fontSize: 13))),
+                                            style: GoogleFonts.plusJakartaSans(
+                                              color: AppColors.danger,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                            ))),
                                   ],
                                 ),
                               ),
 
                             // Email
-                            const Text('Email',
-                                style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w500,
-                                    color: Color(0xFF374151))),
-                            const SizedBox(height: 6),
+                            Text(
+                              'Email',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
                             TextFormField(
                               controller: _emailCtrl,
                               keyboardType: TextInputType.emailAddress,
@@ -150,12 +189,15 @@ class _LoginScreenState extends State<LoginScreen> {
                             const SizedBox(height: 16),
 
                             // Password
-                            const Text('Password',
-                                style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w500,
-                                    color: Color(0xFF374151))),
-                            const SizedBox(height: 6),
+                            Text(
+                              'Password',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
                             TextFormField(
                               controller: _passCtrl,
                               obscureText: _obscure,
@@ -163,7 +205,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               onFieldSubmitted: (_) => _submit(),
                               decoration: InputDecoration(
                                 hintText: '••••••••',
-                                prefixIcon: const Icon(Icons.lock_outline),
+                                prefixIcon: const Icon(Icons.lock_outlined),
                                 suffixIcon: IconButton(
                                   icon: Icon(_obscure
                                       ? Icons.visibility_outlined
@@ -181,39 +223,50 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             const SizedBox(height: 24),
 
-                            SizedBox(
-                              height: 48,
-                              child: ElevatedButton(
-                                onPressed: _loading ? null : _submit,
-                                child: _loading
-                                    ? const SizedBox(
-                                        width: 20,
-                                        height: 20,
-                                        child: CircularProgressIndicator(
-                                            strokeWidth: 2, color: Colors.white))
-                                    : const Text('Sign In'),
-                              ),
+                            ElevatedButton(
+                              onPressed: _loading ? null : _submit,
+                              child: _loading
+                                  ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2.5, color: Colors.white))
+                                  : Text(
+                                      'Sign In',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
                             ),
                           ],
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 18),
 
                   // Demo credentials card
-                  Card(
-                    color: AppColors.primary.withValues(alpha: 0.05),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryLight.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                          color: AppColors.primary.withOpacity(0.2)),
+                    ),
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Demo Accounts',
-                              style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.primary)),
+                          Text(
+                            'Demo Accounts',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.primary,
+                            ),
+                          ),
                           const SizedBox(height: 10),
                           _DemoCredential(
                             role: 'Admin',
@@ -234,7 +287,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             },
                           ),
                           _DemoCredential(
-                            role: 'Staff/Intern',
+                            role: 'Staff',
                             email: 'staff@fluentian.com',
                             password: 'Staff@1234',
                             onTap: () {
@@ -273,30 +326,38 @@ class _DemoCredential extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(10),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.symmetric(vertical: 6),
         child: Row(
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
               decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(4),
+                gradient: AppColors.primaryGradient,
+                borderRadius: BorderRadius.circular(10),
               ),
-              child: Text(role,
-                  style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primary)),
+              child: Text(
+                role,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
+              ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 10),
             Expanded(
-              child: Text('$email / $password',
-                  style: const TextStyle(
-                      fontSize: 11, color: AppColors.textSecondary)),
+              child: Text(
+                '$email / $password',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
-            const Icon(Icons.touch_app, size: 14, color: AppColors.textSecondary),
+            Icon(Icons.touch_app_rounded, size: 16, color: AppColors.primary),
           ],
         ),
       ),

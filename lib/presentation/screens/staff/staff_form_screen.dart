@@ -1,10 +1,13 @@
 // lib/presentation/screens/staff/staff_form_screen.dart
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/services/session_service.dart';
-import '../../../data/database/database_helper.dart';
+import '../../../core/services/auth_service.dart';
+import '../../../data/store/app_store.dart';
 import '../../../data/models/staff_model.dart';
+import '../../../data/models/user_model.dart';
 import '../../../data/repositories/staff_repository.dart';
 import '../../../widgets/app_text_field.dart';
 import '../../../widgets/app_dropdown.dart';
@@ -20,6 +23,7 @@ class StaffFormScreen extends StatefulWidget {
 class _StaffFormScreenState extends State<StaffFormScreen> {
   final _formKey = GlobalKey<FormState>();
   final _repo = StaffRepository();
+  final _authService = AuthService();
   bool _loading = false, _saving = false;
 
   final _nameCtrl = TextEditingController();
@@ -31,6 +35,8 @@ class _StaffFormScreenState extends State<StaffFormScreen> {
   final _projectCtrl = TextEditingController();
   final _submissionCtrl = TextEditingController();
   final _evalCtrl = TextEditingController();
+  final _passwordCtrl = TextEditingController();
+  final _confirmPasswordCtrl = TextEditingController();
 
   StaffType _staffType = StaffType.staff;
   bool _isActive = true;
@@ -58,15 +64,16 @@ class _StaffFormScreenState extends State<StaffFormScreen> {
     _projectCtrl.dispose();
     _submissionCtrl.dispose();
     _evalCtrl.dispose();
+    _passwordCtrl.dispose();
+    _confirmPasswordCtrl.dispose();
     super.dispose();
   }
 
   Future<void> _loadExisting() async {
     setState(() => _loading = true);
-    final db = await DatabaseHelper().database;
-    final rows = await db.query('staff', where: 'id = ?', whereArgs: [widget.staffId]);
-    if (rows.isNotEmpty) {
-      _existing = StaffModel.fromMap(rows.first);
+    final staff = await _repo.getAll();
+    _existing = staff.firstWhere((s) => s.id == widget.staffId);
+    if (_existing != null) {
       final s = _existing!;
       _nameCtrl.text = s.fullName;
       _emailCtrl.text = s.email;
@@ -130,9 +137,18 @@ class _StaffFormScreenState extends State<StaffFormScreen> {
       if (_isEdit) {
         await _repo.update(model);
       } else {
+        // Create both staff record and user account
         await _repo.insert(model);
+        await _authService.createUser(
+          name: model.fullName,
+          email: model.email,
+          password: _passwordCtrl.text.trim(),
+          role: UserRole.staff,
+          department: model.department,
+          phone: model.phone,
+        );
       }
-      await DatabaseHelper().logActivity(
+      await AppStore.instance.logActivity(
         actionType: _isEdit ? 'Updated' : 'Added',
         module: _staffType == StaffType.intern ? 'Intern' : 'Staff',
         recordTitle: model.fullName,
@@ -153,7 +169,13 @@ class _StaffFormScreenState extends State<StaffFormScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_isEdit ? 'Edit Record' : 'Add Staff/Intern')),
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => context.pop(),
+        ),
+        title: Text(_isEdit ? 'Edit Record' : 'Add Staff/Intern'),
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
@@ -227,6 +249,7 @@ class _StaffFormScreenState extends State<StaffFormScreen> {
                             const SizedBox(height: 14),
                             AppTextField(
                               label: 'Phone',
+                              hint: 'e.g. +1 234 567 8900 (include country code)',
                               controller: _phoneCtrl,
                               keyboardType: TextInputType.phone,
                             ),
@@ -249,6 +272,32 @@ class _StaffFormScreenState extends State<StaffFormScreen> {
                               hint: 'Direct supervisor name',
                               controller: _supervisorCtrl,
                             ),
+                            if (!_isEdit) ...[
+                              const SizedBox(height: 14),
+                              AppTextField(
+                                label: 'Password *',
+                                controller: _passwordCtrl,
+                                obscureText: true,
+                                validator: (v) {
+                                  if (v == null || v.trim().isEmpty) return 'Required';
+                                  if (!AuthService.isPasswordStrong(v)) {
+                                    return 'Password must be at least 8 characters, include uppercase, lowercase, and number';
+                                  }
+                                  return null;
+                                },
+                              ),
+                              const SizedBox(height: 14),
+                              AppTextField(
+                                label: 'Confirm Password *',
+                                controller: _confirmPasswordCtrl,
+                                obscureText: true,
+                                validator: (v) {
+                                  if (v == null || v.trim().isEmpty) return 'Required';
+                                  if (v != _passwordCtrl.text) return 'Passwords do not match';
+                                  return null;
+                                },
+                              ),
+                            ],
                             const SizedBox(height: 14),
                             AppTextField(
                               label: 'Start Date *',
